@@ -7,6 +7,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::error::{Error, Result};
 use crate::model::{Activity, EntryWithActivity, Recovery, TimeEntry};
+use crate::options::Options;
 use crate::shortcuts::{self, ShortcutBinding, ShortcutOverrides};
 use crate::{db, jira, search, time};
 
@@ -22,6 +23,7 @@ const ACTIVITY_COLUMNS: &str = "a.id, a.name, a.description, a.jira_key, a.favor
 const SHORTCUTS_SETTING: &str = "shortcuts";
 const JIRA_URL_SETTING: &str = "jira_base_url";
 const APP_KEYS_SETTING: &str = "app_keys";
+const OPTIONS_SETTING: &str = "options";
 
 /// Raccourcis internes à l'application personnalisés : identifiant d'action
 /// → touche (`None` pour désactiver). L'interface connaît les actions et
@@ -84,7 +86,7 @@ fn clean_optional(text: Option<&str>) -> Option<String> {
 /// Les méthodes qui modifient plusieurs lignes prennent `&mut self` et
 /// travaillent dans une transaction : elles réussissent entièrement ou pas du tout.
 pub struct Store {
-    conn: Connection,
+    pub(crate) conn: Connection,
 }
 
 impl Store {
@@ -537,6 +539,22 @@ impl Store {
             .map_err(|_| Error::InvalidSetting(APP_KEYS_SETTING.into()))?;
         self.set_setting(APP_KEYS_SETTING, &json)
     }
+
+    /// Options générales ; les valeurs par défaut si elles n'ont jamais été
+    /// modifiées ou sont illisibles.
+    pub fn options(&self) -> Result<Options> {
+        Ok(self
+            .setting(OPTIONS_SETTING)?
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default())
+    }
+
+    pub fn set_options(&self, options: &Options) -> Result<()> {
+        options.validate()?;
+        let json = serde_json::to_string(options)
+            .map_err(|_| Error::InvalidSetting(OPTIONS_SETTING.into()))?;
+        self.set_setting(OPTIONS_SETTING, &json)
+    }
 }
 
 /// Termine le créneau en cours à `now`. Un créneau qui n'aurait pas encore
@@ -925,6 +943,28 @@ mod tests {
         ));
         s.set_app_keys(&AppKeys::new()).unwrap();
         assert_eq!(s.setting(APP_KEYS_SETTING).unwrap(), None);
+    }
+
+    #[test]
+    fn options_generales() {
+        let s = store();
+        assert_eq!(s.options().unwrap(), Options::default());
+        let dark = Options {
+            theme: crate::options::Theme::Dark,
+            reminder_hours: 3,
+            ..Options::default()
+        };
+        s.set_options(&dark).unwrap();
+        assert_eq!(s.options().unwrap(), dark);
+        let invalid = Options {
+            away_minutes: 0,
+            ..dark.clone()
+        };
+        assert!(s.set_options(&invalid).is_err());
+        assert_eq!(s.options().unwrap(), dark);
+        // Réglage illisible : valeurs par défaut plutôt qu'une erreur.
+        s.set_setting(OPTIONS_SETTING, "{").unwrap();
+        assert_eq!(s.options().unwrap(), Options::default());
     }
 
     #[test]

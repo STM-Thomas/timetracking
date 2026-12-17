@@ -4,6 +4,7 @@ import {
   getAutostart,
   getPreferences,
   getShortcuts,
+  openFolder,
   resetShortcuts,
   resumeShortcuts,
   setAppKeys,
@@ -12,8 +13,12 @@ import {
   setShortcut,
   suspendShortcuts,
   type AppInfo,
+  type Folder,
   type ShortcutStatus,
 } from "../api";
+import { BackupSettings } from "./BackupSettings";
+import { OptionsSettings } from "./OptionsSettings";
+import { useOptions } from "../preferences/useOptions";
 import {
   acceleratorOf,
   APP_KEYS,
@@ -382,10 +387,63 @@ function JiraSettings() {
   );
 }
 
+/** Dossier de l'application, avec un bouton pour l'ouvrir. */
+function FolderRow({
+  label,
+  path,
+  folder,
+  onError,
+}: {
+  label: string;
+  path: string;
+  folder: Folder;
+  onError: (e: unknown) => void;
+}) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>
+        <code>{path}</code>{" "}
+        <button className="link-button" onClick={() => openFolder(folder).catch(onError)}>
+          Ouvrir
+        </button>
+      </dd>
+    </>
+  );
+}
+
+function About({ info, onError }: { info: AppInfo; onError: (e: unknown) => void }) {
+  return (
+    <>
+      <h2>À propos</h2>
+      <p>
+        <strong>TimeTracking {info.version}</strong> : suivi du temps de travail. Les données
+        restent sur ce PC.
+      </p>
+      <dl className="about">
+        <FolderRow label="Données" path={info.dataDir} folder="data" onError={onError} />
+        <FolderRow label="Journaux" path={info.logDir} folder="logs" onError={onError} />
+        <dt>Composants</dt>
+        <dd>
+          Tauri {info.tauriVersion}
+          {info.webviewVersion && <>, WebView {info.webviewVersion}</>}, React, FullCalendar, SQLite
+        </dd>
+        <dt>Licence</dt>
+        <dd>MIT</dd>
+      </dl>
+      <p className="muted">
+        Le guide d'utilisation (docs/GUIDE.md) décrit toutes les fonctions. En cas de problème,
+        joignez les journaux à votre signalement.
+      </p>
+    </>
+  );
+}
+
 export function SettingsView() {
   const [autostart, setAutostartState] = useState<boolean | null>(null);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const options = useOptions();
 
   useEffect(() => {
     const fail = (e: unknown) => setError(String(e));
@@ -393,11 +451,10 @@ export function SettingsView() {
     getAppInfo().then(setInfo).catch(fail);
   }, []);
 
+  const fail = (e: unknown) => setError(String(e));
   const toggleAutostart = (enabled: boolean) => {
     setError(null);
-    setAutostart(enabled)
-      .then(setAutostartState)
-      .catch((e: unknown) => setError(String(e)));
+    setAutostart(enabled).then(setAutostartState).catch(fail);
   };
 
   return (
@@ -407,6 +464,8 @@ export function SettingsView() {
           {error}
         </p>
       )}
+
+      <OptionsSettings state={options} presenceSupported={info?.presenceSupported ?? true} />
 
       <h2>Démarrage</h2>
       <label className="checkbox">
@@ -422,18 +481,9 @@ export function SettingsView() {
       <GlobalShortcuts />
       <AppShortcuts />
       <JiraSettings />
+      <BackupSettings state={options} />
 
-      <h2>À propos</h2>
-      {info && (
-        <dl className="about">
-          <dt>Version</dt>
-          <dd>{info.version}</dd>
-          <dt>Données</dt>
-          <dd>
-            <code>{info.dataDir}</code>
-          </dd>
-        </dl>
-      )}
+      {info && <About info={info} onError={fail} />}
     </section>
   );
 }

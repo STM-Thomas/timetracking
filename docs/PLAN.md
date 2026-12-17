@@ -163,6 +163,7 @@ CREATE TABLE heartbeat (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL)
 - **Icône dans la zone de notification** : l'infobulle affiche l'activité en cours et le temps écoulé. Le menu contient les favoris, les dernières activités, « Arrêter » et « Ouvrir ».
 - **Bandeau en haut de la fenêtre principale** : activité en cours, chronomètre et bouton Arrêter.
 - **Notification Windows** (facultative) à chaque changement d'activité.
+- Réalisé au lot 6 : la notification n'est envoyée que si le changement vient d'un raccourci global, du lanceur ou du menu de l'icône (fenêtre principale pas au premier plan). Un **rappel** facultatif (« Toujours sur X ? ») est envoyé toutes les N heures d'une même activité. Les deux sont désactivés par défaut.
 
 ### 5.2 Vues calendrier (B4, B5, B6, B7, B9)
 
@@ -235,6 +236,14 @@ Réalisé au lot 5 :
 - **Veille ou verrouillage de session** (option) : lors du verrouillage, proposition d'arrêter l'activité. Au retour, si l'inactivité a dépassé X minutes, proposition de retirer ce temps.
 - **Sauvegardes** : copie quotidienne de la base dans `%APPDATA%\app.timetracking.desktop\backups` (les N dernières sont conservées), et export ou restauration manuels.
 
+Réalisé au lot 6 :
+
+- **Absences** : l'état de la session est relevé toutes les 5 s (API Windows `WTSQuerySessionInformation` pour le verrouillage, `GetLastInputInfo` pour l'inactivité ; c'est le seul code `unsafe` du projet). Le verrouillage commence une absence aussitôt, l'inactivité après X minutes (10 par défaut, réglable). Comme une question posée pendant le verrouillage ne serait pas vue, elle l'est **au retour** : retirer l'absence (l'activité s'arrête au départ et reprend au retour, annulable), arrêter l'activité au départ, ou garder ce temps. Une veille est laissée à la reprise par signe de vie, pour ne pas poser deux questions. La logique de détection est dans le cœur (`presence.rs`) et testée ; hors Windows, l'état peut être simulé par un fichier (variable `TIMETRACKING_PRESENCE_FILE`) pour les essais.
+- **Sauvegardes** : `VACUUM INTO` (copie cohérente et compacte, écrite à côté puis renommée), une fois par jour au premier signe de vie, 14 conservées par défaut. La restauration vérifie le fichier (base TimeTracking, version de schéma), copie d'abord les données actuelles (`avant-restauration-….db`), puis remplace le contenu par l'API de sauvegarde de SQLite, sans fermer la base, et applique les migrations. Raccourcis, thème et fenêtres sont ensuite rechargés.
+- **Thème** clair, sombre ou comme Windows : couleurs en `light-dark()` dans la feuille de style, et thème natif des fenêtres (barre de titre).
+- Page **À propos** dans les Réglages (version, dossiers des données et des journaux, composants) et **guide d'utilisation** : [docs/GUIDE.md](GUIDE.md).
+- Version **1.0.0**.
+
 ---
 
 ## 6. Plan de réalisation
@@ -249,7 +258,7 @@ Le découpage permet d'avoir un outil **utilisable au quotidien dès la fin du l
 | **3. Modification** ✅ | Fenêtre d'édition, glisser-déposer et redimensionnement, création manuelle, scission, suppression, contrôle des chevauchements, annulation | Correction des oublis directement dans le calendrier | 3 j |
 | **4. Tableau et export** ✅ | Vue tableau filtrable et regroupable, sous-totaux, modification, export CSV et Excel | Récapitulatifs pour les rapports et imputations | 2 j |
 | **5. Personnalisation** ✅ | Écran Paramètres : raccourcis personnalisables (capture + conflits), raccourcis internes, catalogue des activités (favoris, ordre, couleurs, archivage, fusion), URL JIRA | Outil adapté à chacun | 2–3 j |
-| **6. Finitions** | Détection du verrouillage et de l'inactivité, sauvegardes automatiques, thème clair/sombre, notifications, page « À propos », documentation utilisateur | Version 1.0 | 2–3 j |
+| **6. Finitions** ✅ | Détection du verrouillage et de l'inactivité, sauvegardes automatiques, thème clair/sombre, notifications, page « À propos », documentation utilisateur | Version 1.0 | 2–3 j |
 
 **Total estimé : environ 17 à 20 jours de développement** pour une version 1.0 complète. Le lot 1 seul (environ 1 semaine) suffit déjà à remplacer un tableur.
 
@@ -278,7 +287,7 @@ Le découpage permet d'avoir un outil **utilisable au quotidien dès la fin du l
 | Raccourci global déjà utilisé par une autre application | Détection à l'enregistrement, message clair, choix d'un autre raccourci |
 | SmartScreen bloque un installateur non signé | Acceptable pour un usage personnel (« Exécuter quand même ») ; certificat de signature de code si diffusion en équipe |
 | WebView2 absent | Présent par défaut sur Windows 11 ; l'installateur Tauri peut l'embarquer au besoin |
-| Oubli d'arrêter une activité (soir, week-end) | Heartbeat + verrouillage + rappel facultatif (« Toujours sur X depuis 3 h ? ») |
+| Oubli d'arrêter une activité (soir, week-end) | Heartbeat + verrouillage + rappel facultatif (« Toujours sur X depuis 3 h ? ») : réalisés au lot 6 |
 | Politique de l'entreprise (installation de logiciels, données) | Données 100 % locales, installation par utilisateur sans droits administrateur |
 
 ---

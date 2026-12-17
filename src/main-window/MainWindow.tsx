@@ -5,10 +5,10 @@ import { CatalogView } from "../catalog/CatalogView";
 import { dialogOpen, isTypingTarget } from "../keyboard";
 import { usePreferences } from "../preferences/context";
 import { formatKey, matches, type AppKeyAction } from "../preferences/keymap";
-import { PreferencesProvider } from "../preferences/PreferencesProvider";
 import type { RangeChoice } from "../table/rows";
 import { TableView } from "../table/TableView";
 import { CurrentBar } from "./CurrentBar";
+import { AwayDialog } from "./AwayDialog";
 import { RecoveryDialog } from "./RecoveryDialog";
 import { SettingsView } from "./SettingsView";
 
@@ -21,15 +21,8 @@ const TABS: { id: string; label: string; keys: AppKeyAction[] }[] = [
 
 type Tab = "calendar" | "table" | "catalog" | "settings";
 
+/** Fenêtre principale (à placer dans un `PreferencesProvider`). */
 export default function MainWindow() {
-  return (
-    <PreferencesProvider>
-      <MainWindowContent />
-    </PreferencesProvider>
-  );
-}
-
-function MainWindowContent() {
   const [tab, setTab] = useState<Tab>("calendar");
   // Gardés ici pour retrouver la même période en revenant sur un onglet.
   const [mode, setMode] = useState<ViewMode>("week");
@@ -102,6 +95,7 @@ function MainWindowContent() {
         {tab === "settings" && <SettingsView />}
       </main>
       <RecoveryDialog />
+      <AwayDialog />
     </div>
   );
 }

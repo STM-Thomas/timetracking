@@ -1,11 +1,15 @@
 //! Application de bureau : branche le cœur métier sur Tauri (fenêtres,
 //! icône de notification, raccourcis globaux, démarrage avec Windows).
 
+mod backups;
 mod commands;
 mod export;
 mod heartbeat;
+mod notify;
+mod presence;
 mod shortcuts;
 mod state;
+mod theme;
 mod tracking;
 mod tray;
 mod windows;
@@ -21,13 +25,12 @@ use crate::state::AppState;
 /// démarre alors discrètement, dans la zone de notification.
 const MINIMIZED_ARG: &str = "--minimized";
 
-const DB_FILE: &str = "timetracking.db";
 const AUTOSTART_INITIALIZED: &str = "autostart_initialized";
 
 fn open_store(app: &AppHandle) -> Result<Store, Box<dyn std::error::Error>> {
     let dir = app.path().app_data_dir()?;
     std::fs::create_dir_all(&dir)?;
-    let path = dir.join(DB_FILE);
+    let path = dir.join(backups::DB_FILE);
     log::info!("base de données : {}", path.display());
     Ok(Store::open(path)?)
 }
@@ -77,6 +80,7 @@ pub fn run() {
         ))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(shortcuts::handle)
@@ -87,13 +91,20 @@ pub fn run() {
             app.manage(AppState::new(open_store(&handle)?));
 
             init_autostart(&handle);
+            let options = handle
+                .state::<AppState>()
+                .store()
+                .options()
+                .unwrap_or_default();
+            theme::apply(&handle, options.theme);
             tray::create(&handle)?;
             shortcuts::register_all(&handle);
 
             if !std::env::args().any(|a| a == MINIMIZED_ARG) {
                 windows::show_main(&handle);
             }
-            heartbeat::start(handle);
+            heartbeat::start(handle.clone());
+            presence::start(handle);
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -126,6 +137,13 @@ pub fn run() {
             commands::set_favorite,
             commands::get_recovery,
             commands::resolve_recovery,
+            commands::get_away,
+            commands::resolve_away,
+            commands::set_options,
+            backups::list_backups,
+            backups::backup_now,
+            backups::restore_backup,
+            backups::open_folder,
             commands::get_shortcuts,
             commands::set_shortcut,
             commands::reset_shortcuts,

@@ -9,7 +9,7 @@ use chrono::{Duration, Utc};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::{AppState, lock};
-use crate::{tray, windows};
+use crate::{backups, notify, tray, windows};
 
 const INTERVAL: StdDuration = StdDuration::from_secs(60);
 
@@ -25,13 +25,13 @@ pub const RECOVERY_EVENT: &str = "recovery-pending";
 fn tick(app: &AppHandle) {
     let state = app.state::<AppState>();
     let now = Utc::now();
-    let recovery = {
+    let (recovery, running) = {
         let store = state.store();
         let recovery = store.pending_recovery(now, threshold());
         if let Err(e) = store.record_heartbeat(now) {
             log::error!("signe de vie : {e}");
         }
-        recovery
+        (recovery, store.current().ok().flatten())
     };
     match recovery {
         Ok(Some(recovery)) => {
@@ -41,12 +41,18 @@ fn tick(app: &AppHandle) {
                 recovery.last_seen_at
             );
             *lock(&state.recovery) = Some(recovery);
+            *lock(&state.away) = None;
             windows::show_main(app);
             let _ = app.emit_to(windows::MAIN, RECOVERY_EVENT, ());
         }
-        Ok(None) => {}
+        Ok(None) => {
+            if lock(&state.recovery).is_none() {
+                notify::remind(app, running.as_ref(), now);
+            }
+        }
         Err(e) => log::error!("détection de reprise : {e}"),
     }
+    backups::daily(app);
     // Met à jour la durée affichée dans l'infobulle.
     tray::refresh(app);
 }

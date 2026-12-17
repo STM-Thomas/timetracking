@@ -8,11 +8,14 @@
 //! Toutes les heures sont manipulées en UTC et à la milliseconde près ; la
 //! conversion en heure locale est faite par l'interface.
 
+pub mod backup;
 mod db;
 mod error;
 pub mod export;
 pub mod jira;
 mod model;
+pub mod options;
+pub mod presence;
 pub mod search;
 pub mod shortcuts;
 mod store;

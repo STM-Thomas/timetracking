@@ -9,4 +9,5 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /** Un dialogue est-il ouvert ? Les raccourcis de la vue sont alors inactifs. */
-export const dialogOpen = () => document.querySelector("[role='dialog']") !== null;
+export const dialogOpen = () =>
+  document.querySelector("[role='dialog'], [role='alertdialog']") !== null;

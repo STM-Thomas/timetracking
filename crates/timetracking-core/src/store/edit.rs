@@ -371,6 +371,64 @@ impl Store {
         })
     }
 
+    /// Retire du créneau en cours le temps passé loin du PC, `[from, to[` :
+    /// le créneau s'arrête à `from` et l'activité reprend à `to`, dans un
+    /// nouveau créneau qui garde la note. Si l'absence commence avant le
+    /// créneau, celui-ci commence simplement à `to`.
+    pub fn remove_away(
+        &mut self,
+        id: i64,
+        from: DateTime<Utc>,
+        to: DateTime<Utc>,
+        now: DateTime<Utc>,
+    ) -> Result<Edited<EntryWithActivity>> {
+        let (from, to) = (time::truncate(from), time::truncate(to));
+        let existing = self.entry(id)?.entry;
+        if existing.ended_at.is_some() {
+            return Err(Error::NotRunning);
+        }
+        if to > time::truncate(now) {
+            return Err(Error::InFuture);
+        }
+        let from = from.max(existing.started_at);
+        if to <= from {
+            return Err(Error::InvalidRange);
+        }
+        let tx = self.conn.transaction()?;
+        let mut rec = Recorder::default();
+        let resumed = if from == existing.started_at {
+            rec.update(
+                &tx,
+                &TimeEntry {
+                    started_at: to,
+                    ..existing.clone()
+                },
+            )?;
+            existing.id
+        } else {
+            rec.update(
+                &tx,
+                &TimeEntry {
+                    ended_at: Some(from),
+                    ..existing.clone()
+                },
+            )?;
+            rec.insert(
+                &tx,
+                existing.activity_id,
+                to,
+                None,
+                existing.note.as_deref(),
+            )?
+        };
+        let value = entry_with_activity(&tx, resumed)?;
+        tx.commit()?;
+        Ok(Edited {
+            value,
+            undo: rec.undo,
+        })
+    }
+
     /// Annule une modification.
     pub fn undo(&mut self, undo: &Undo) -> Result<()> {
         let tx = self.conn.transaction()?;
@@ -796,6 +854,47 @@ mod tests {
         f.s.undo(&edit.undo).unwrap();
         assert_eq!(f.s.current().unwrap().unwrap().entry.id, running);
         assert_eq!(f.day(), vec![row("Génération build", "14:00", "…")]);
+    }
+
+    #[test]
+    fn retire_une_absence_du_creneau_en_cours() {
+        let mut f = fixture();
+        let running = f.s.start(f.ticket, at(9, 0)).unwrap().entry.id;
+        f.s.set_entry_note(running, Some("revue")).unwrap();
+        let before = f.day();
+
+        let edited =
+            f.s.remove_away(running, at(12, 0), at(13, 30), now())
+                .unwrap();
+        assert_eq!(edited.value.entry.note.as_deref(), Some("revue"));
+        assert_eq!(
+            f.day(),
+            [
+                row("IVLIS-123", "09:00", "12:00"),
+                row("IVLIS-123", "13:30", "…")
+            ]
+        );
+        f.s.undo(&edited.undo).unwrap();
+        assert_eq!(f.day(), before);
+
+        // Absence commencée avant le créneau : il commence au retour.
+        f.s.remove_away(running, at(8, 0), at(10, 0), now())
+            .unwrap();
+        assert_eq!(f.day(), [row("IVLIS-123", "10:00", "…")]);
+
+        assert!(matches!(
+            f.s.remove_away(running, at(11, 0), at(9, 0), now()),
+            Err(Error::InvalidRange)
+        ));
+        assert!(matches!(
+            f.s.remove_away(running, at(11, 0), at(19, 0), now()),
+            Err(Error::InFuture)
+        ));
+        f.s.stop(at(17, 0)).unwrap();
+        assert!(matches!(
+            f.s.remove_away(running, at(11, 0), at(12, 0), now()),
+            Err(Error::NotRunning)
+        ));
     }
 
     #[test]
