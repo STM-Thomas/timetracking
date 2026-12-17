@@ -27,6 +27,16 @@ Dans le lanceur :
 | `Ctrl+D`              | Ajouter l'activité sélectionnée aux favoris, ou l'en retirer |
 | `Échap`               | Fermer                                                       |
 
+**Calendrier** (fenêtre principale) : vue Jour ou Semaine. Chaque en-tête de jour affiche son total, et un panneau latéral donne le total de la période et la répartition par activité. Pour remonter dans les semaines passées, utilisez les flèches ou le champ « Aller au ». Un créneau qui passe minuit compte pour chacun des deux jours. Le créneau en cours s'allonge en temps réel.
+
+| Touche    | Action                        |
+| --------- | ----------------------------- |
+| `J` / `S` | Vue Jour / vue Semaine        |
+| `←` / `→` | Période précédente / suivante |
+| `A`       | Revenir à aujourd'hui         |
+
+Cliquer sur un jour dans la vue Semaine ouvre ce jour.
+
 - Démarrer une activité **arrête automatiquement** celle en cours.
 - Une référence JIRA (`IVLIS-123`) dans le nom est reconnue et mise en évidence.
 - Si le PC est éteint ou mis en veille, ou si l'application s'arrête alors qu'une activité est en cours, TimeTracking propose au retour de l'arrêter à l'heure du dernier signe de vie, à une autre heure, ou de la garder en cours.

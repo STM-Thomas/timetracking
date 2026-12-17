@@ -13,7 +13,7 @@ describe("App", () => {
   it("affiche la fenêtre principale", async () => {
     render(<App windowLabel="main" />);
     expect(await screen.findByText("Aucune activité en cours")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Aujourd'hui" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Calendrier" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
