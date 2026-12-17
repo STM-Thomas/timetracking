@@ -19,4 +19,4 @@ mod time;
 
 pub use error::{Error, Result};
 pub use model::{Activity, EntryWithActivity, Recovery, TimeEntry};
-pub use store::Store;
+pub use store::{Edited, EntryDraft, Store, Undo};

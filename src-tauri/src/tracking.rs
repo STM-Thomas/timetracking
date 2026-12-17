@@ -22,12 +22,10 @@ fn with_change<T>(
     app: &AppHandle,
     action: impl FnOnce(&mut timetracking_core::Store) -> Result<T>,
 ) -> Result<T> {
-    let result = {
-        let state = app.state::<AppState>();
-        let mut store = state.store();
-        action(&mut store)
-    };
+    let state = app.state::<AppState>();
+    let result = action(&mut state.store());
     if result.is_ok() {
+        state.clear_undo();
         notify_changed(app);
     }
     result

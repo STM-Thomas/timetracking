@@ -179,7 +179,8 @@ CREATE TABLE heartbeat (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL)
   - glisser-déposer pour déplacer un créneau, redimensionner pour changer le début ou la fin ;
   - un clic ouvre une fenêtre d'édition : activité (avec recherche ou création), heures, note, supprimer, **scinder** ;
   - un glisser sur une zone vide crée un **créneau manuel** (oubli de démarrage) ;
-  - annulation possible avec `Ctrl+Z`.
+  - deux créneaux ne se chevauchent jamais : une modification qui en créerait un est refusée, avec la liste des créneaux en cause et la possibilité d'**ajuster les voisins** (raccourcis, coupés en deux ou supprimés) ;
+  - annulation possible avec `Ctrl+Z` (50 dernières modifications ; démarrer ou arrêter une activité vide cet historique).
 
 ### 5.3 Vue tableau (B10)
 
@@ -208,7 +209,7 @@ Valeurs par défaut proposées, toutes modifiables dans les Paramètres (capture
 
 > Les favoris n'utilisent **pas** `Ctrl+Alt+1…9` : sur un clavier AZERTY, `Ctrl+Alt` équivaut à `AltGr`, et `AltGr+chiffre` sert à taper ``~ # { [ | \ ` ^ @ ]``. Ces raccourcis globaux auraient empêché de taper ces caractères. Dans le lanceur, `Alt+1…9` démarre aussi les favoris.
 
-Raccourcis **internes à l'application** (également personnalisables) : `J` vue Jour, `S` vue Semaine, `A` aujourd'hui, `T` tableau, `←`/`→` période précédente ou suivante, `Ctrl+F` recherche, `Suppr` supprimer le créneau sélectionné, `Ctrl+Z` annuler.
+Raccourcis **internes à l'application** (également personnalisables) : `J` vue Jour, `S` vue Semaine, `A` aujourd'hui, `N` nouveau créneau, `T` tableau, `←`/`→` période précédente ou suivante, `Ctrl+F` recherche, `Suppr` supprimer le créneau sélectionné, `Ctrl+Z` annuler.
 
 Si un raccourci global est déjà pris par une autre application, l'enregistrement échoue : un message s'affiche et propose d'en choisir un autre.
 
@@ -235,7 +236,7 @@ Le découpage permet d'avoir un outil **utilisable au quotidien dès la fin du l
 | **0. Socle** ✅ | Projet Tauri 2 + React/TS + Vite, lint/format, tests (cargo test, Vitest), CI GitHub Actions `windows-latest` qui produit l'installateur MSI/NSIS | Installateur vide qui s'installe et se lance | 1 j |
 | **1. Cœur et MVP de suivi** ✅ | Schéma SQLite + migrations, service start/stop/switch (C3), icône de notification + menu, lanceur rapide (favoris, dernières activités, recherche, création), raccourcis globaux **par défaut**, démarrage auto, instance unique, heartbeat + reprise | ✅ On peut suivre son temps au clavier | 4–5 j |
 | **2. Vues calendrier** ✅ | Jour, Semaine et navigation dans l'historique, couleurs, totaux par jour et par période, ventilation par activité, créneau en cours en temps réel, découpage à minuit | Consultation complète | 3 j |
-| **3. Modification** | Fenêtre d'édition, glisser-déposer et redimensionnement, création manuelle, scission, suppression, contrôle des chevauchements, annulation | Correction des oublis directement dans le calendrier | 3 j |
+| **3. Modification** ✅ | Fenêtre d'édition, glisser-déposer et redimensionnement, création manuelle, scission, suppression, contrôle des chevauchements, annulation | Correction des oublis directement dans le calendrier | 3 j |
 | **4. Tableau et export** | Vue tableau filtrable et regroupable, sous-totaux, modification, export CSV et Excel | Récapitulatifs pour les rapports et imputations | 2 j |
 | **5. Personnalisation** | Écran Paramètres : raccourcis personnalisables (capture + conflits), raccourcis internes, catalogue des activités (favoris, ordre, couleurs, archivage, fusion), URL JIRA | Outil adapté à chacun | 2–3 j |
 | **6. Finitions** | Détection du verrouillage et de l'inactivité, sauvegardes automatiques, thème clair/sombre, notifications, page « À propos », documentation utilisateur | Version 1.0 | 2–3 j |

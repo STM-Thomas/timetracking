@@ -5,7 +5,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use serde::Serialize;
 use timetracking_core::shortcuts::ShortcutAction;
-use timetracking_core::{Recovery, Store};
+use timetracking_core::{Recovery, Store, Undo};
 
 /// Raccourci tel qu'affiché dans l'interface, avec le résultat de son
 /// enregistrement auprès de Windows.
@@ -28,7 +28,19 @@ pub struct AppState {
     /// Identifiant du raccourci (attribué par le plugin) → action.
     pub shortcut_actions: Mutex<HashMap<u32, ShortcutAction>>,
     pub shortcut_statuses: Mutex<Vec<ShortcutStatus>>,
+    /// Modifications manuelles annulables, la plus récente à la fin.
+    undo_stack: Mutex<Vec<UndoItem>>,
 }
+
+/// Modification manuelle annulable.
+pub struct UndoItem {
+    /// Description affichée après l'annulation (« Créneau supprimé »…).
+    pub label: &'static str,
+    pub undo: Undo,
+}
+
+/// Nombre de modifications que l'on peut annuler successivement.
+const UNDO_DEPTH: usize = 50;
 
 impl AppState {
     pub fn new(store: Store) -> Self {
@@ -37,6 +49,7 @@ impl AppState {
             recovery: Mutex::new(None),
             shortcut_actions: Mutex::new(HashMap::new()),
             shortcut_statuses: Mutex::new(Vec::new()),
+            undo_stack: Mutex::new(Vec::new()),
         }
     }
 
@@ -45,6 +58,23 @@ impl AppState {
     /// la base reste donc cohérente.
     pub fn store(&self) -> MutexGuard<'_, Store> {
         self.store.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn push_undo(&self, item: UndoItem) {
+        let mut stack = lock(&self.undo_stack);
+        stack.push(item);
+        let excess = stack.len().saturating_sub(UNDO_DEPTH);
+        stack.drain(..excess);
+    }
+
+    pub fn pop_undo(&self) -> Option<UndoItem> {
+        lock(&self.undo_stack).pop()
+    }
+
+    /// Oublie les modifications annulables : à appeler quand le suivi change
+    /// autrement (démarrage, arrêt), car les annuler n'aurait plus de sens.
+    pub fn clear_undo(&self) {
+        lock(&self.undo_stack).clear();
     }
 }
 

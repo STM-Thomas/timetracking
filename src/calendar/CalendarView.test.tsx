@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntryWithActivity } from "../api";
 import { activity, emit, mockApi } from "../test/api";
 import { CalendarView } from "./CalendarView";
+import { defaultNewRange } from "./entryForm";
 import type { ViewMode } from "./period";
 
 vi.mock("../api");
@@ -145,5 +146,73 @@ describe("CalendarView", () => {
     render(<Harness initialMode="day" />);
     expect(await screen.findByText("Aucune activité sur cette période.")).toBeInTheDocument();
     expect(within(summary()).getByText("0 min")).toBeInTheDocument();
+  });
+
+  it("ouvre la fenêtre d'édition au clic sur un créneau", async () => {
+    render(<Harness />);
+    fireEvent.click(await screen.findByText("Revue avec l'équipe"));
+    const dialog = await screen.findByRole("dialog", { name: "Modifier le créneau" });
+    expect(within(dialog).getByRole("combobox", { name: "Activité" })).toHaveValue(
+      "IVLIS-123 export",
+    );
+    expect(within(dialog).getByLabelText("Note")).toHaveValue("Revue avec l'équipe");
+    // Les raccourcis du calendrier sont inactifs sous la fenêtre.
+    fireEvent.keyDown(window, { key: "j" });
+    expect(screen.getByRole("heading", { name: /^Semaine 51/ })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("ouvre et supprime un créneau au clavier, puis annule", async () => {
+    render(<Harness />);
+    const event = (await screen.findByText("Revue avec l'équipe")).closest(".fc-event");
+    expect(event).toHaveAttribute("tabindex", "0");
+    fireEvent.keyDown(event!, { key: "Enter" });
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    fireEvent.keyDown(event!, { key: "Delete" });
+    expect(api.deleteEntry).toHaveBeenCalledWith(WEEK[0]!.entry.id);
+    expect(await screen.findByRole("status")).toHaveTextContent("Créneau supprimé");
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(api.undoEdit).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Annulé : créneau modifié"),
+    );
+  });
+
+  it("saisit un créneau depuis la barre d'outils ou avec N", async () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Créneau" }));
+    expect(await screen.findByRole("dialog", { name: "Nouveau créneau" })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "n" });
+    expect(await screen.findByRole("dialog", { name: "Nouveau créneau" })).toBeInTheDocument();
+  });
+
+  it("annule la dernière modification avec Ctrl+Z", async () => {
+    api.undoEdit.mockResolvedValueOnce(null);
+    render(<Harness />);
+    fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+    expect(await screen.findByRole("status")).toHaveTextContent("Rien à annuler");
+    fireEvent.keyDown(window, { key: "Z", ctrlKey: true });
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Annulé : créneau modifié"),
+    );
+    expect(api.undoEdit).toHaveBeenCalledTimes(2);
+  });
+
+  it("propose une plage par défaut pour un nouveau créneau", () => {
+    // Période en cours : la dernière demi-heure, arrondie à 5 minutes.
+    expect(defaultNewRange("week", local(17, 10), local(17, 16, 47))).toEqual({
+      start: local(17, 16, 15),
+      end: local(17, 16, 45),
+    });
+    // Période passée : 9 h – 10 h le jour affiché.
+    expect(defaultNewRange("day", local(3, 10), local(17, 16, 47))).toEqual({
+      start: local(3, 9),
+      end: local(3, 10),
+    });
   });
 });

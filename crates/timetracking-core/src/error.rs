@@ -1,5 +1,7 @@
 use thiserror::Error;
 
+use crate::model::EntryWithActivity;
+
 /// Erreurs métier, avec des messages directement affichables à l'utilisateur.
 #[derive(Debug, Error)]
 pub enum Error {
@@ -32,6 +34,32 @@ pub enum Error {
 
     #[error("réglage « {0} » invalide")]
     InvalidSetting(String),
+
+    #[error("{} chevauche{} ce créneau", conflicts_label(.0.len()), if .0.len() > 1 { "nt" } else { "" })]
+    Overlap(Vec<EntryWithActivity>),
+
+    #[error("l'heure de fin doit être postérieure à l'heure de début")]
+    InvalidRange,
+
+    #[error("l'heure de fin est obligatoire")]
+    MissingEnd,
+
+    #[error("un créneau ne peut pas se situer dans le futur")]
+    InFuture,
+
+    #[error("un créneau terminé ne peut pas être remis en cours")]
+    CannotReopen,
+
+    #[error("l'heure de scission doit se trouver à l'intérieur du créneau")]
+    InvalidSplit,
+}
+
+fn conflicts_label(count: usize) -> String {
+    if count > 1 {
+        format!("{count} autres créneaux")
+    } else {
+        "un autre créneau".into()
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

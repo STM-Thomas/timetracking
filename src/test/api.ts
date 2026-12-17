@@ -38,6 +38,16 @@ export function mockApi() {
   m.resumeLastActivity.mockImplementation(() => Promise.resolve(running(activity())));
   m.setEntryNote.mockImplementation(() => Promise.resolve(running(activity())));
   m.entriesBetween.mockResolvedValue([]);
+  m.createEntry.mockImplementation((draft) =>
+    Promise.resolve({ status: "applied", entry: closed(activity({ id: draft.activityId })) }),
+  );
+  m.updateEntry.mockImplementation((_id, draft) =>
+    Promise.resolve({ status: "applied", entry: closed(activity({ id: draft.activityId })) }),
+  );
+  m.deleteEntry.mockImplementation(() => Promise.resolve(closed(activity())));
+  m.splitEntry.mockImplementation(() => Promise.resolve(closed(activity())));
+  m.undoEdit.mockResolvedValue("Créneau modifié");
+  m.ensureActivity.mockImplementation((name) => Promise.resolve(activity({ name })));
   m.launcherSuggestions.mockResolvedValue({ favorites: [], recent: [] });
   m.searchActivities.mockResolvedValue([]);
   m.setFavorite.mockImplementation((id, favorite) =>
@@ -83,6 +93,18 @@ export function running(
 ): EntryWithActivity {
   return {
     entry: { id: nextId++, activityId: act.id, startedAt, endedAt: null, note },
+    activity: act,
+  };
+}
+
+export function closed(
+  act: Activity,
+  startedAt = "2026-12-17T08:00:00.000Z",
+  endedAt = "2026-12-17T09:00:00.000Z",
+  note: string | null = null,
+): EntryWithActivity {
+  return {
+    entry: { id: nextId++, activityId: act.id, startedAt, endedAt, note },
     activity: act,
   };
 }
