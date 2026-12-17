@@ -13,24 +13,15 @@ import interactionPlugin, { type EventResizeDoneArg } from "@fullcalendar/intera
 import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  deleteEntry,
-  entriesBetween,
-  onTrackingChanged,
-  undoEdit,
-  updateEntry,
-  type EditOutcome,
-  type EntryWithActivity,
-} from "../api";
+import { entriesBetween, onTrackingChanged, updateEntry, type EntryWithActivity } from "../api";
 import { ActivityName } from "../components/ActivityName";
-import { Toast, type ToastMessage } from "../components/Toast";
+import { CLICK_DURATION, defaultNewRange, floorToMinutes } from "../editing/entryForm";
+import { useEntryEditing } from "../editing/useEntryEditing";
 import { formatDuration, formatTime } from "../format";
 import { useNow } from "../hooks/useNow";
 import { useTauriEvent } from "../hooks/useTauriEvent";
 import { activityColor, activityTint } from "./colors";
-import { ConflictDialog } from "./ConflictDialog";
-import { EntryDialog, type DialogTarget } from "./EntryDialog";
-import { CLICK_DURATION, defaultNewRange, floorToMinutes } from "./entryForm";
+import { dialogOpen, isTypingTarget } from "../keyboard";
 import {
   breakdownByActivity,
   dayKey,
@@ -52,21 +43,6 @@ const MINUTE = 60_000;
 /** Marge acceptée pour une fin légèrement dans le futur (magnétisme de 5 min). */
 const FUTURE_TOLERANCE = 5 * MINUTE;
 
-/** Modification refusée pour chevauchement, en attente de décision. */
-interface PendingConflict {
-  conflicts: EntryWithActivity[];
-  adjust: () => Promise<EditOutcome>;
-  revert: () => void;
-}
-
-/** Raccourcis clavier internes : ignorés pendant la saisie ou sous un dialogue. */
-function isTypingTarget(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    target.closest("input, textarea, select, [contenteditable='true']") !== null
-  );
-}
-
 interface Props {
   mode: ViewMode;
   anchor: Date;
@@ -83,9 +59,8 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
   const now = useNow(30_000);
   const [entries, setEntries] = useState<EntryWithActivity[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<DialogTarget | null>(null);
-  const [pending, setPending] = useState<PendingConflict | null>(null);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const editing = useEntryEditing((e) => setError(String(e)));
+  const { openEdit, openCreate: openCreateRange, applyEdit, removeEntry } = editing;
 
   const period = useMemo(() => periodOf(mode, anchor), [mode, anchor]);
   const fromIso = period.start.toISOString();
@@ -109,64 +84,22 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
     calendarRef.current?.getApi().changeView(VIEWS[mode], anchor);
   }, [mode, anchor]);
 
-  const notify = useCallback((text: string, undoable: boolean) => {
-    setToast((t) => ({ id: (t?.id ?? 0) + 1, text, undoable }));
-  }, []);
-  const dismissToast = useCallback(() => setToast(null), []);
-  const fail = useCallback((e: unknown) => setError(String(e)), []);
-
-  const undo = useCallback(() => {
-    undoEdit()
-      .then((label) => notify(label ? `Annulé : ${label.toLowerCase()}` : "Rien à annuler", false))
-      .catch(fail);
-  }, [notify, fail]);
-
-  /** Applique une modification ; en cas de chevauchement, demande quoi faire. */
-  const applyEdit = useCallback(
-    (attempt: (adjust: boolean) => Promise<EditOutcome>, revert: () => void) => {
-      attempt(false)
-        .then((outcome) => {
-          if (outcome.status === "applied") notify("Créneau modifié", true);
-          else setPending({ conflicts: outcome.conflicts, adjust: () => attempt(true), revert });
-        })
-        .catch((e: unknown) => {
-          revert();
-          fail(e);
-        });
-    },
-    [notify, fail],
-  );
-
-  const removeEntry = useCallback(
-    (id: number) => {
-      deleteEntry(id)
-        .then(() => notify("Créneau supprimé", true))
-        .catch(fail);
-    },
-    [notify, fail],
-  );
-
-  const openCreate = useCallback(
-    () => setDialog({ kind: "create", ...defaultNewRange(mode, anchor, new Date()) }),
-    [mode, anchor],
-  );
+  const openCreate = useCallback(() => {
+    const { start, end } = defaultNewRange(mode, anchor, new Date());
+    openCreateRange(start, end);
+  }, [mode, anchor, openCreateRange]);
 
   // Raccourcis : ← → période, J jour, S semaine, A aujourd'hui, N nouveau
-  // créneau, Ctrl+Z annuler.
-  const latest = useRef({ mode, anchor, onModeChange, onAnchorChange, openCreate, undo });
+  // créneau (Ctrl+Z : voir useEntryEditing).
+  const latest = useRef({ mode, anchor, onModeChange, onAnchorChange, openCreate });
   useEffect(() => {
-    latest.current = { mode, anchor, onModeChange, onAnchorChange, openCreate, undo };
+    latest.current = { mode, anchor, onModeChange, onAnchorChange, openCreate };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || document.querySelector("[role='dialog']")) return;
-      const { mode, anchor, onModeChange, onAnchorChange, openCreate, undo } = latest.current;
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") {
-        e.preventDefault();
-        undo();
-        return;
-      }
       if (e.ctrlKey || e.altKey || e.metaKey) return;
+      if (isTypingTarget(e.target) || dialogOpen()) return;
+      const { mode, anchor, onModeChange, onAnchorChange, openCreate } = latest.current;
       const actions: Record<string, () => void> = {
         ArrowLeft: () => onAnchorChange(shiftAnchor(mode, anchor, -1)),
         ArrowRight: () => onAnchorChange(shiftAnchor(mode, anchor, 1)),
@@ -257,7 +190,7 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
     arg.el.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        setDialog({ kind: "edit", item: { entry, activity } });
+        openEdit({ entry, activity });
       } else if (e.key === "Delete") {
         e.preventDefault();
         removeEntry(entry.id);
@@ -267,7 +200,7 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
 
   const onEventClick = (arg: EventClickArg) => {
     arg.jsEvent.preventDefault();
-    setDialog({ kind: "edit", item: arg.event.extendedProps as EntryWithActivity });
+    openEdit(arg.event.extendedProps as EntryWithActivity);
   };
 
   const onEventChange = (info: EventDropArg | EventResizeDoneArg) => {
@@ -296,30 +229,11 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
     const latestEnd = floorToMinutes(new Date(), 1);
     if (end > latestEnd) end = latestEnd;
     if (end <= start) return;
-    setDialog({ kind: "create", start, end });
+    openCreateRange(start, end);
   };
 
   const notInFuture = (span: DateSpanApi) => span.end.getTime() <= Date.now() + FUTURE_TOLERANCE;
   const startsInPast = (span: DateSpanApi) => span.start.getTime() < Date.now();
-
-  const resolvePending = (adjust: boolean) => {
-    if (!pending) return;
-    setPending(null);
-    if (!adjust) {
-      pending.revert();
-      return;
-    }
-    pending
-      .adjust()
-      .then((outcome) => {
-        if (outcome.status === "applied") notify("Créneau modifié", true);
-        else pending.revert();
-      })
-      .catch((e: unknown) => {
-        pending.revert();
-        fail(e);
-      });
-  };
 
   const renderDayHeader = (arg: DayHeaderContentArg) => {
     const label =
@@ -448,21 +362,7 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
         <PeriodSummary mode={mode} total={total} breakdown={breakdown} />
       </div>
 
-      {dialog && (
-        <EntryDialog
-          target={dialog}
-          onClose={() => setDialog(null)}
-          onEdited={(message) => notify(message, true)}
-        />
-      )}
-      {pending && (
-        <ConflictDialog
-          conflicts={pending.conflicts}
-          onAdjust={() => resolvePending(true)}
-          onCancel={() => resolvePending(false)}
-        />
-      )}
-      <Toast toast={toast} onUndo={undo} onDismiss={dismissToast} />
+      {editing.ui}
     </section>
   );
 }

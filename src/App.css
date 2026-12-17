@@ -357,6 +357,172 @@ tr.running td {
   margin: 0;
 }
 
+/* ---------------------------------------------------------------- tableau */
+
+.content-table {
+  display: flex;
+  padding-bottom: 1rem;
+}
+
+.table-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.table-search {
+  width: min(28rem, 100%);
+}
+
+select {
+  font: inherit;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.5rem;
+}
+
+.table-summary {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.table-summary strong {
+  color: var(--fg);
+}
+
+.first-upper {
+  display: inline-block;
+}
+
+.first-upper::first-letter {
+  text-transform: uppercase;
+}
+
+.table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+table.entries {
+  border: none;
+  border-radius: 0;
+}
+
+table.entries thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+table.entries tfoot th,
+table.entries tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 var(--border);
+  color: var(--fg);
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.entry-row {
+  cursor: pointer;
+}
+
+.entry-row:hover td {
+  background: var(--bg);
+}
+
+.entry-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.entry-row.running td {
+  background: var(--running-soft);
+}
+
+td.nowrap {
+  white-space: nowrap;
+}
+
+td.clamp {
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.45rem;
+  border-radius: 2px;
+  vertical-align: baseline;
+}
+
+th button.sort,
+.group-toggle {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+.sort-mark {
+  font-size: 0.75em;
+}
+
+.group-row th,
+.group-row td {
+  background: var(--bg);
+  color: var(--fg);
+  font-size: inherit;
+}
+
+.group-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+
+.group-toggle .chevron {
+  width: 1rem;
+  color: var(--fg-muted);
+}
+
+.empty-state {
+  margin: 0;
+  padding: 2rem;
+  text-align: center;
+  color: var(--fg-muted);
+}
+
 /* ------------------------------------------------------------- calendrier */
 
 .content-calendar {

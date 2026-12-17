@@ -52,6 +52,9 @@ pub enum Error {
 
     #[error("l'heure de scission doit se trouver à l'intérieur du créneau")]
     InvalidSplit,
+
+    #[error("échec de la création du fichier Excel : {0}")]
+    Export(String),
 }
 
 fn conflicts_label(count: usize) -> String {

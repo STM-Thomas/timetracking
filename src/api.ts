@@ -6,6 +6,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { ExportDocument, ExportFormat } from "./table/exportDoc";
 
 export type { UnlistenFn };
 
@@ -115,6 +116,16 @@ export const deleteEntry = (entryId: number) =>
 
 export const splitEntry = (entryId: number, at: IsoDate) =>
   invoke<EntryWithActivity>("split_entry", { entryId, at });
+
+/**
+ * Exporte un tableau : l'utilisateur choisit le fichier. Renvoie son chemin,
+ * ou `null` s'il a annulé.
+ */
+export const exportTable = (format: ExportFormat, fileName: string, document: ExportDocument) =>
+  invoke<string | null>("export_table", { format, fileName, document });
+
+/** Ouvre le dernier fichier exporté dans l'application associée (Excel). */
+export const openLastExport = () => invoke<void>("open_last_export");
 
 /** Annule la dernière modification ; renvoie sa description, ou `null`. */
 export const undoEdit = () => invoke<string | null>("undo_edit");

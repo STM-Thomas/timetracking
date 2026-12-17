@@ -83,7 +83,7 @@ Un petit serveur local et un navigateur pour l'interface. C'est simple, mais les
 │  Interface (WebView2) : React + TypeScript + Vite                                │
 │   ├─ Lanceur rapide (fenêtre popup façon « Spotlight »)                          │
 │   ├─ Vue Jour / Semaine / Historique (FullCalendar timeGrid)                     │
-│   ├─ Vue Tableau (TanStack Table) + export CSV                                   │
+│   ├─ Vue Tableau (tableau maison) + export CSV et Excel                          │
 │   ├─ Catalogue des activités / favoris                                           │
 │   └─ Paramètres (raccourcis, démarrage auto, URL JIRA, sauvegardes…)             │
 │                 │  invoke() / événements                                         │
@@ -184,11 +184,12 @@ CREATE TABLE heartbeat (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL)
 
 ### 5.3 Vue tableau (B10)
 
-- Filtre par plage de dates (raccourcis : cette semaine, semaine dernière, ce mois, mois dernier, personnalisé) et par texte (activité, JIRA).
+- Filtre par plage de dates (raccourcis : cette semaine, semaine dernière, ce mois, mois dernier, personnalisé) et par texte (activité, JIRA, description, note ; sans tenir compte des accents ni de la casse).
 - Colonnes : date, début, fin, durée, activité, clé JIRA, description, note.
 - **Regroupement** facultatif par activité ou par jour, avec sous-totaux, et total général en pied de tableau.
 - Modification directe dans le tableau, ou via la même fenêtre d'édition que le calendrier.
 - **Export CSV** (compatible Excel, séparateur `;`, UTF-8 avec BOM), et export Excel en option.
+- Réalisé au lot 4 : tri par date, durée ou activité ; un créneau qui passe minuit est coupé en deux lignes ; l'export reprend les créneaux filtrés. Le CSV contient les créneaux et une ligne de total. Le fichier Excel (rust_xlsxwriter) contient trois feuilles : « Créneaux », « Par activité » et « Par jour », avec de vraies dates et durées et des totaux. Le tableau est fait maison : avec un seul tableau et une centaine de lignes par semaine, TanStack Table n'apportait pas assez pour justifier la dépendance.
 
 ### 5.4 Catalogue des activités (B8)
 
@@ -237,7 +238,7 @@ Le découpage permet d'avoir un outil **utilisable au quotidien dès la fin du l
 | **1. Cœur et MVP de suivi** ✅ | Schéma SQLite + migrations, service start/stop/switch (C3), icône de notification + menu, lanceur rapide (favoris, dernières activités, recherche, création), raccourcis globaux **par défaut**, démarrage auto, instance unique, heartbeat + reprise | ✅ On peut suivre son temps au clavier | 4–5 j |
 | **2. Vues calendrier** ✅ | Jour, Semaine et navigation dans l'historique, couleurs, totaux par jour et par période, ventilation par activité, créneau en cours en temps réel, découpage à minuit | Consultation complète | 3 j |
 | **3. Modification** ✅ | Fenêtre d'édition, glisser-déposer et redimensionnement, création manuelle, scission, suppression, contrôle des chevauchements, annulation | Correction des oublis directement dans le calendrier | 3 j |
-| **4. Tableau et export** | Vue tableau filtrable et regroupable, sous-totaux, modification, export CSV et Excel | Récapitulatifs pour les rapports et imputations | 2 j |
+| **4. Tableau et export** ✅ | Vue tableau filtrable et regroupable, sous-totaux, modification, export CSV et Excel | Récapitulatifs pour les rapports et imputations | 2 j |
 | **5. Personnalisation** | Écran Paramètres : raccourcis personnalisables (capture + conflits), raccourcis internes, catalogue des activités (favoris, ordre, couleurs, archivage, fusion), URL JIRA | Outil adapté à chacun | 2–3 j |
 | **6. Finitions** | Détection du verrouillage et de l'inactivité, sauvegardes automatiques, thème clair/sombre, notifications, page « À propos », documentation utilisateur | Version 1.0 | 2–3 j |
 

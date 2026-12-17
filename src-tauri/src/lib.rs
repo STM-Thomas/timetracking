@@ -2,6 +2,7 @@
 //! icône de notification, raccourcis globaux, démarrage avec Windows).
 
 mod commands;
+mod export;
 mod heartbeat;
 mod shortcuts;
 mod state;
@@ -74,6 +75,8 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![MINIMIZED_ARG]),
         ))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(shortcuts::handle)
@@ -116,6 +119,8 @@ pub fn run() {
             commands::split_entry,
             commands::undo_edit,
             commands::ensure_activity,
+            export::export_table,
+            export::open_last_export,
             commands::launcher_suggestions,
             commands::search_activities,
             commands::set_favorite,

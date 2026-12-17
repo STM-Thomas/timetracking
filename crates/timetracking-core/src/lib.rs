@@ -10,6 +10,7 @@
 
 mod db;
 mod error;
+pub mod export;
 pub mod jira;
 mod model;
 pub mod search;

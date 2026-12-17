@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { EntryWithActivity } from "../api";
 import { activity, emit, mockApi } from "../test/api";
 import { CalendarView } from "./CalendarView";
-import { defaultNewRange } from "./entryForm";
+import { defaultNewRange } from "../editing/entryForm";
 import type { ViewMode } from "./period";
 
 vi.mock("../api");

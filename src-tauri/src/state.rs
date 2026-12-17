@@ -1,6 +1,7 @@
 //! État partagé de l'application.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use serde::Serialize;
@@ -30,6 +31,8 @@ pub struct AppState {
     pub shortcut_statuses: Mutex<Vec<ShortcutStatus>>,
     /// Modifications manuelles annulables, la plus récente à la fin.
     undo_stack: Mutex<Vec<UndoItem>>,
+    /// Dernier fichier exporté, que l'interface peut faire ouvrir.
+    pub last_export: Mutex<Option<PathBuf>>,
 }
 
 /// Modification manuelle annulable.
@@ -50,6 +53,7 @@ impl AppState {
             shortcut_actions: Mutex::new(HashMap::new()),
             shortcut_statuses: Mutex::new(Vec::new()),
             undo_stack: Mutex::new(Vec::new()),
+            last_export: Mutex::new(None),
         }
     }
 
