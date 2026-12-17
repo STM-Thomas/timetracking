@@ -4,12 +4,42 @@ Outil de bureau pour Windows 11 qui sert à suivre le temps passé sur ses activ
 
 📄 Cadrage, solutions étudiées, décisions et plan de réalisation : [docs/PLAN.md](docs/PLAN.md)
 
+## Utilisation
+
+TimeTracking tourne en permanence dans la **zone de notification**, près de l'horloge. Fermer la fenêtre la masque seulement : pour quitter, utilisez « Quitter » dans le menu de l'icône.
+
+| Raccourci global     | Action                                                         |
+| -------------------- | -------------------------------------------------------------- |
+| `Ctrl+Alt+Espace`    | Ouvrir le lanceur : rechercher, démarrer ou créer une activité |
+| `Ctrl+Alt+S`         | Arrêter l'activité en cours                                    |
+| `Ctrl+Alt+R`         | Reprendre la dernière activité                                 |
+| `Ctrl+Alt+F1` … `F9` | Démarrer le favori n° 1 à 9                                    |
+| `Ctrl+Alt+T`         | Afficher la fenêtre principale                                 |
+
+Dans le lanceur :
+
+| Touche                | Action                                                       |
+| --------------------- | ------------------------------------------------------------ |
+| `↑` `↓` puis `Entrée` | Démarrer l'activité sélectionnée                             |
+| `Maj+Entrée`          | Créer et démarrer une activité avec le texte saisi           |
+| `Tab`                 | Saisir la description d'une nouvelle activité                |
+| `Alt+1` … `Alt+9`     | Démarrer un favori                                           |
+| `Ctrl+D`              | Ajouter l'activité sélectionnée aux favoris, ou l'en retirer |
+| `Échap`               | Fermer                                                       |
+
+- Démarrer une activité **arrête automatiquement** celle en cours.
+- Une référence JIRA (`IVLIS-123`) dans le nom est reconnue et mise en évidence.
+- Si le PC est éteint ou mis en veille, ou si l'application s'arrête alors qu'une activité est en cours, TimeTracking propose au retour de l'arrêter à l'heure du dernier signe de vie, à une autre heure, ou de la garder en cours.
+- Le démarrage avec Windows est activé au premier lancement. On peut le désactiver dans **Réglages**.
+
+Les données sont stockées dans `%APPDATA%\app.timetracking.desktop\timetracking.db` (SQLite) et les journaux dans `%LOCALAPPDATA%\app.timetracking.desktop\logs`.
+
 ## Technologies
 
 - **Tauri 2** : application de bureau légère qui utilise WebView2 sous Windows
 - **React 19 + TypeScript + Vite** pour l'interface (`src/`)
 - **Rust** pour le cœur métier (`crates/timetracking-core/`) et l'application (`src-tauri/`)
-- **SQLite** pour le stockage local (à partir du lot 1)
+- **SQLite** (rusqlite, embarqué) pour le stockage local
 
 ## Organisation du dépôt
 

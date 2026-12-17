@@ -1,25 +1,26 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { getAppInfo } from "./api";
+import { mockApi } from "./test/api";
 
-vi.mock("./api", () => ({ getAppInfo: vi.fn() }));
+vi.mock("./api");
 
 describe("App", () => {
   beforeEach(() => {
-    vi.mocked(getAppInfo).mockReset();
+    mockApi();
   });
 
-  it("affiche la version renvoyée par le cœur", async () => {
-    vi.mocked(getAppInfo).mockResolvedValue({ version: "1.2.3" });
-    render(<App />);
-    expect(screen.getByRole("heading", { name: "TimeTracking" })).toBeInTheDocument();
-    expect(await screen.findByText("Version 1.2.3")).toBeInTheDocument();
+  it("affiche la fenêtre principale", async () => {
+    render(<App windowLabel="main" />);
+    expect(await screen.findByText("Aucune activité en cours")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Aujourd'hui" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
-  it("signale une erreur si le cœur ne répond pas", async () => {
-    vi.mocked(getAppInfo).mockRejectedValue(new Error("IPC indisponible"));
-    render(<App />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("IPC indisponible");
+  it("affiche le lanceur dans sa fenêtre", async () => {
+    render(<App windowLabel="launcher" />);
+    expect(await screen.findByRole("combobox", { name: "Activité" })).toHaveFocus();
   });
 });

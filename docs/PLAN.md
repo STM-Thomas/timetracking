@@ -96,7 +96,7 @@ Un petit serveur local et un navigateur pour l'interface. C'est simple, mais les
 │   ├─ Battement de cœur (heartbeat) et reprise après arrêt brutal                 │
 │   └─ Sauvegardes automatiques de la base                                         │
 │                                                                                  │
-│  Données : %APPDATA%\TimeTracking\timetracking.db (SQLite, mode WAL)             │
+│  Données : %APPDATA%\app.timetracking.desktop\timetracking.db (SQLite, WAL)     │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -115,14 +115,14 @@ CREATE TABLE activity (
   name          TEXT    NOT NULL CHECK (length(trim(name)) > 0),   -- C1
   description   TEXT,                                              -- C1
   jira_key      TEXT,          -- extrait du nom, ex. "IVLIS-123" (C2), NULL si générique
-  is_favorite   INTEGER NOT NULL DEFAULT 0,
-  favorite_rank INTEGER,       -- ordre des favoris → raccourcis Ctrl+Alt+1..9
+  name_key      TEXT    NOT NULL,   -- nom en minuscules, espaces réduits (unicité)
+  favorite_rank INTEGER,       -- position dans les favoris (NULL = non favori) → Ctrl+Alt+F1..F9
   color         TEXT,          -- couleur dans le calendrier
   archived      INTEGER NOT NULL DEFAULT 0,
   created_at    TEXT    NOT NULL,
   last_used_at  TEXT
 );
-CREATE UNIQUE INDEX ux_activity_name ON activity(lower(name)) WHERE archived = 0;
+CREATE UNIQUE INDEX ux_activity_name_key ON activity(name_key) WHERE archived = 0;
 
 -- Créneaux de temps
 CREATE TABLE time_entry (
@@ -134,7 +134,7 @@ CREATE TABLE time_entry (
   CHECK (ended_at IS NULL OR ended_at > started_at)
 );
 -- C3 garanti par la base : au plus UNE saisie en cours
-CREATE UNIQUE INDEX ux_one_running ON time_entry((1)) WHERE ended_at IS NULL;
+CREATE UNIQUE INDEX ux_time_entry_one_running ON time_entry((ended_at IS NULL)) WHERE ended_at IS NULL;
 CREATE INDEX ix_entry_start ON time_entry(started_at);
 
 CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);   -- raccourcis, options…
@@ -203,8 +203,10 @@ Valeurs par défaut proposées, toutes modifiables dans les Paramètres (capture
 | Ouvrir le lanceur rapide (démarrer / rechercher) | `Ctrl+Alt+Espace` |
 | Arrêter l'activité en cours | `Ctrl+Alt+S` |
 | Reprendre la dernière activité | `Ctrl+Alt+R` |
-| Démarrer le favori n° 1…9 | `Ctrl+Alt+1` … `Ctrl+Alt+9` |
+| Démarrer le favori n° 1…9 | `Ctrl+Alt+F1` … `Ctrl+Alt+F9` |
 | Afficher la fenêtre principale (vue Jour) | `Ctrl+Alt+T` |
+
+> Les favoris n'utilisent **pas** `Ctrl+Alt+1…9` : sur un clavier AZERTY, `Ctrl+Alt` équivaut à `AltGr`, et `AltGr+chiffre` sert à taper ``~ # { [ | \ ` ^ @ ]``. Ces raccourcis globaux auraient empêché de taper ces caractères. Dans le lanceur, `Alt+1…9` démarre aussi les favoris.
 
 Raccourcis **internes à l'application** (également personnalisables) : `J` vue Jour, `S` vue Semaine, `T` tableau, `←`/`→` période précédente ou suivante, `Ctrl+F` recherche, `Suppr` supprimer le créneau sélectionné, `Ctrl+Z` annuler.
 
@@ -220,7 +222,7 @@ Si un raccourci global est déjà pris par une autre application, l'enregistreme
 
 - **Heartbeat** enregistré toutes les 60 s. Au démarrage, si une saisie est restée « en cours » et que le dernier heartbeat est ancien (PC éteint, plantage), une fenêtre propose de l'arrêter à l'heure du dernier heartbeat, de la garder en cours ou de choisir une autre heure de fin.
 - **Veille ou verrouillage de session** (option) : lors du verrouillage, proposition d'arrêter l'activité. Au retour, si l'inactivité a dépassé X minutes, proposition de retirer ce temps.
-- **Sauvegardes** : copie quotidienne de la base dans `%APPDATA%\TimeTracking\backups` (les N dernières sont conservées), et export ou restauration manuels.
+- **Sauvegardes** : copie quotidienne de la base dans `%APPDATA%\app.timetracking.desktop\backups` (les N dernières sont conservées), et export ou restauration manuels.
 
 ---
 
@@ -230,8 +232,8 @@ Le découpage permet d'avoir un outil **utilisable au quotidien dès la fin du l
 
 | Lot | Contenu | Livrable | Charge estimée |
 |-----|---------|----------|----------------|
-| **0. Socle** | Projet Tauri 2 + React/TS + Vite, lint/format, tests (cargo test, Vitest), CI GitHub Actions `windows-latest` qui produit l'installateur MSI/NSIS | Installateur vide qui s'installe et se lance | 1 j |
-| **1. Cœur et MVP de suivi** | Schéma SQLite + migrations, service start/stop/switch (C3), icône de notification + menu, lanceur rapide (favoris, dernières activités, recherche, création), raccourcis globaux **par défaut**, démarrage auto, instance unique, heartbeat + reprise | ✅ On peut suivre son temps au clavier | 4–5 j |
+| **0. Socle** ✅ | Projet Tauri 2 + React/TS + Vite, lint/format, tests (cargo test, Vitest), CI GitHub Actions `windows-latest` qui produit l'installateur MSI/NSIS | Installateur vide qui s'installe et se lance | 1 j |
+| **1. Cœur et MVP de suivi** ✅ | Schéma SQLite + migrations, service start/stop/switch (C3), icône de notification + menu, lanceur rapide (favoris, dernières activités, recherche, création), raccourcis globaux **par défaut**, démarrage auto, instance unique, heartbeat + reprise | ✅ On peut suivre son temps au clavier | 4–5 j |
 | **2. Vues calendrier** | Jour, Semaine et navigation dans l'historique, couleurs, totaux par jour et par période, ventilation par activité, créneau en cours en temps réel, découpage à minuit | Consultation complète | 3 j |
 | **3. Modification** | Fenêtre d'édition, glisser-déposer et redimensionnement, création manuelle, scission, suppression, contrôle des chevauchements, annulation | Correction des oublis directement dans le calendrier | 3 j |
 | **4. Tableau et export** | Vue tableau filtrable et regroupable, sous-totaux, modification, export CSV et Excel | Récapitulatifs pour les rapports et imputations | 2 j |

@@ -3,7 +3,6 @@ name = "timetracking"
 description = "Suivi du temps de travail"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 
 [lib]
@@ -14,9 +13,15 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 timetracking-core.workspace = true
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["image-png", "tray-icon"] }
 serde.workspace = true
 serde_json.workspace = true
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-log = "2"
+log = "0.4"
+chrono = "0.4"
 
 [lints]
 workspace = true
