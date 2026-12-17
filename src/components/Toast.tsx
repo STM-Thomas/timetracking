@@ -1,23 +1,28 @@
 import { useEffect } from "react";
 
+export interface ToastAction {
+  label: string;
+  /** Infobulle, par exemple le raccourci équivalent. */
+  title?: string;
+  run: () => void;
+}
+
 export interface ToastMessage {
   /** Change à chaque message, pour relancer le délai d'affichage. */
   id: number;
   text: string;
-  /** Proposer d'annuler la modification qui vient d'être faite. */
-  undoable: boolean;
+  action?: ToastAction;
 }
 
 interface Props {
   toast: ToastMessage | null;
-  onUndo: () => void;
   onDismiss: () => void;
 }
 
 const DURATION_MS = 8000;
 
-/** Message bref en bas de la fenêtre, avec un bouton « Annuler » facultatif. */
-export function Toast({ toast, onUndo, onDismiss }: Props) {
+/** Message bref en bas de la fenêtre, avec une action facultative (« Annuler »…). */
+export function Toast({ toast, onDismiss }: Props) {
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(onDismiss, DURATION_MS);
@@ -29,9 +34,16 @@ export function Toast({ toast, onUndo, onDismiss }: Props) {
       {toast && (
         <div className="toast">
           <span>{toast.text}</span>
-          {toast.undoable && (
-            <button className="link" onClick={onUndo} title="Annuler (Ctrl+Z)">
-              Annuler
+          {toast.action && (
+            <button
+              className="link"
+              title={toast.action.title}
+              onClick={() => {
+                toast.action?.run();
+                onDismiss();
+              }}
+            >
+              {toast.action.label}
             </button>
           )}
         </div>

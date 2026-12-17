@@ -48,6 +48,10 @@ export function mockApi() {
   m.splitEntry.mockImplementation(() => Promise.resolve(closed(activity())));
   m.undoEdit.mockResolvedValue("Créneau modifié");
   m.ensureActivity.mockImplementation((name) => Promise.resolve(activity({ name })));
+  m.exportTable.mockImplementation((_format, fileName) =>
+    Promise.resolve(`C:\\Users\\moi\\Documents\\${fileName}`),
+  );
+  m.openLastExport.mockResolvedValue(undefined);
   m.launcherSuggestions.mockResolvedValue({ favorites: [], recent: [] });
   m.searchActivities.mockResolvedValue([]);
   m.setFavorite.mockImplementation((id, favorite) =>

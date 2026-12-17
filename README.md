@@ -48,6 +48,13 @@ Cliquer sur un jour dans la vue Semaine ouvre ce jour.
 
 Deux créneaux ne peuvent pas se chevaucher. Si une modification en créerait un, TimeTracking liste les créneaux en cause et propose de les **ajuster** : un voisin recouvert est supprimé, un voisin qui englobe la saisie est coupé en deux, un voisin qui déborde est raccourci. Chaque modification peut être annulée (`Ctrl+Z` ou « Annuler » dans le message affiché en bas de la fenêtre).
 
+**Tableau** (onglet « Tableau », touche `T`) : liste tous les créneaux d'une période (cette semaine, semaine dernière, ce mois, mois dernier, ou personnalisée), avec la durée de chacun et le total en pied de tableau.
+
+- Le champ de filtre (`Ctrl+F`) cherche dans le nom, la clé JIRA, la description et la note, sans tenir compte des accents ni de la casse. `Échap` le vide.
+- « Regrouper » par activité ou par jour affiche des sous-totaux et la part de chaque groupe. Un clic sur l'en-tête Date, Durée ou Activité trie la liste.
+- Cliquer sur une ligne (ou `Entrée`) ouvre la même fenêtre d'édition que le calendrier. `Suppr` supprime la ligne, `↑` `↓` passent d'une ligne à l'autre, `N` saisit un créneau et `Ctrl+Z` annule.
+- **Exporter CSV** produit un fichier qui s'ouvre directement dans Excel (séparateur `;`, UTF-8). **Exporter Excel** produit un classeur `.xlsx` avec trois feuilles : les créneaux, le total par activité et le total par jour. Seuls les créneaux filtrés sont exportés. Une fois le fichier enregistré, le bouton « Ouvrir » du message l'ouvre.
+
 - Démarrer une activité **arrête automatiquement** celle en cours.
 - Une référence JIRA (`IVLIS-123`) dans le nom est reconnue et mise en évidence.
 - Si le PC est éteint ou mis en veille, ou si l'application s'arrête alors qu'une activité est en cours, TimeTracking propose au retour de l'arrêter à l'heure du dernier signe de vie, à une autre heure, ou de la garder en cours.

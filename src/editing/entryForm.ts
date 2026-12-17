@@ -3,7 +3,7 @@
  * d'édition (jour, heure de début, heure de fin, en heure locale).
  */
 
-import { periodOf, type ViewMode } from "./period";
+import { periodOf, type ViewMode } from "../calendar/period";
 
 export interface EntryFields {
   /** `AAAA-MM-JJ`, jour du début. */
