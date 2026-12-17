@@ -9,6 +9,12 @@ export function formatDuration(ms: number): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
+/** Taille de fichier lisible : `84 Ko`, `1,2 Mo`. */
+export function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
+  return `${(bytes / (1024 * 1024)).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
+}
+
 /** Chronomètre : `0:04:09`, `12:30:00`. */
 export function formatClock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));

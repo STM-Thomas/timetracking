@@ -7,14 +7,16 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
+use timetracking_core::options::Options;
 use timetracking_core::shortcuts::normalize;
 use timetracking_core::{
     Activity, ActivityPatch, AppKeys, CatalogItem, Edited, EntryDraft, EntryWithActivity, Error,
     Recovery, Store,
 };
 
+use crate::presence::{self, PendingAway};
 use crate::state::{AppState, ShortcutStatus, UndoItem, lock};
-use crate::{shortcuts, tracking, windows};
+use crate::{shortcuts, theme, tracking, windows};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -30,17 +32,25 @@ const RECENT_LIMIT: usize = 10;
 pub struct AppInfo {
     version: String,
     data_dir: String,
+    log_dir: String,
+    tauri_version: String,
+    webview_version: Option<String>,
+    /// La détection des absences fonctionne-t-elle sur ce système ?
+    presence_supported: bool,
 }
 
 #[tauri::command]
 pub fn app_info(app: AppHandle) -> AppInfo {
+    let path = |p: tauri::Result<std::path::PathBuf>| {
+        p.map(|p| p.display().to_string()).unwrap_or_default()
+    };
     AppInfo {
         version: app.package_info().version.to_string(),
-        data_dir: app
-            .path()
-            .app_data_dir()
-            .map(|p| p.display().to_string())
-            .unwrap_or_default(),
+        data_dir: path(app.path().app_data_dir()),
+        log_dir: path(app.path().app_log_dir()),
+        tauri_version: tauri::VERSION.to_string(),
+        webview_version: tauri::webview_version().ok(),
+        presence_supported: presence::supported(),
     }
 }
 
@@ -385,6 +395,61 @@ pub fn resolve_recovery(
     Ok(())
 }
 
+// ---------------------------------------------------------------- absences
+
+/// Absence à traiter, si l'activité concernée est toujours en cours.
+#[tauri::command]
+pub fn get_away(state: State<'_, AppState>) -> CmdResult<Option<PendingAway>> {
+    let mut pending = lock(&state.away);
+    let current_id = state.store().current().map_err(err)?.map(|r| r.entry.id);
+    if pending.as_ref().map(|a| a.running.entry.id) != current_id {
+        *pending = None;
+    }
+    Ok(pending.clone())
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AwayChoice {
+    /// Retirer l'absence : l'activité s'arrête au départ et reprend au retour.
+    Remove,
+    /// Arrêter l'activité au départ.
+    Stop,
+    /// Garder ce temps (absence liée au travail : réunion, pause café…).
+    Keep,
+}
+
+#[tauri::command]
+pub fn resolve_away(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    choice: AwayChoice,
+) -> CmdResult<()> {
+    let Some(away) = lock(&state.away).take() else {
+        return Ok(());
+    };
+    let id = away.running.entry.id;
+    match choice {
+        AwayChoice::Remove => {
+            let edited = state
+                .store()
+                .remove_away(id, away.from, away.to, Utc::now())
+                .map_err(err)?;
+            state.push_undo(UndoItem {
+                label: "Absence retirée",
+                undo: edited.undo,
+            });
+        }
+        AwayChoice::Stop => {
+            state.store().stop_at(away.from).map_err(err)?;
+            state.clear_undo();
+        }
+        AwayChoice::Keep => return Ok(()),
+    }
+    tracking::notify_changed(&app);
+    Ok(())
+}
+
 // -------------------------------------------------------------- réglages
 
 /// Événement envoyé aux fenêtres quand les préférences changent.
@@ -395,12 +460,14 @@ pub const PREFERENCES_EVENT: &str = "preferences-changed";
 pub struct Preferences {
     jira_base_url: Option<String>,
     app_keys: AppKeys,
+    options: Options,
 }
 
 fn preferences(store: &Store) -> CmdResult<Preferences> {
     Ok(Preferences {
         jira_base_url: store.jira_base_url().map_err(err)?,
         app_keys: store.app_keys().map_err(err)?,
+        options: store.options().map_err(err)?,
     })
 }
 
@@ -435,6 +502,21 @@ pub fn set_app_keys(
     let store = state.store();
     store.set_app_keys(&keys).map_err(err)?;
     preferences_changed(&app, &store)
+}
+
+#[tauri::command]
+pub fn set_options(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    options: Options,
+) -> CmdResult<Preferences> {
+    let prefs = {
+        let store = state.store();
+        store.set_options(&options).map_err(err)?;
+        preferences_changed(&app, &store)?
+    };
+    theme::apply(&app, options.theme);
+    Ok(prefs)
 }
 
 #[tauri::command]

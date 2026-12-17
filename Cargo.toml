@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/timetracking-core", "src-tauri"]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 license = "MIT"
 
@@ -14,7 +14,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+# Interdit partout, sauf dans le module qui interroge Windows (détection de
+# l'inactivité et du verrouillage), où chaque appel est justifié.
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

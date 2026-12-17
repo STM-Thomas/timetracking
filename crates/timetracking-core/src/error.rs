@@ -93,6 +93,18 @@ pub enum Error {
 
     #[error("{accelerator} est déjà utilisé pour « {label} »")]
     ShortcutConflict { accelerator: String, label: String },
+
+    #[error("{0}")]
+    InvalidOption(&'static str),
+
+    #[error("erreur de fichier : {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("ce fichier n'est pas une sauvegarde de TimeTracking")]
+    NotABackup,
+
+    #[error("ce créneau n'est plus en cours")]
+    NotRunning,
 }
 
 fn conflicts_label(count: usize) -> String {

@@ -5,6 +5,7 @@
 import { vi } from "vitest";
 import * as api from "../api";
 import type { Activity, EntryWithActivity } from "../api";
+import { DEFAULT_OPTIONS } from "../preferences/options";
 
 type Listener = () => void;
 const listeners = new Map<string, Set<Listener>>();
@@ -23,7 +24,12 @@ function subscribable(name: string) {
 /** Déclenche un événement simulé (`trackingChanged`, `launcherOpened`…). */
 export function emit(
   name:
-    "trackingChanged" | "launcherOpened" | "recoveryPending" | "windowBlur" | "preferencesChanged",
+    | "trackingChanged"
+    | "launcherOpened"
+    | "recoveryPending"
+    | "awayPending"
+    | "windowBlur"
+    | "preferencesChanged",
 ) {
   listeners.get(name)?.forEach((cb) => cb());
 }
@@ -31,7 +37,14 @@ export function emit(
 export function mockApi() {
   listeners.clear();
   const m = vi.mocked(api);
-  m.getAppInfo.mockResolvedValue({ version: "0.1.0", dataDir: "C:\\data" });
+  m.getAppInfo.mockResolvedValue({
+    version: "1.0.0",
+    dataDir: "C:\\data",
+    logDir: "C:\\logs",
+    tauriVersion: "2.13.1",
+    webviewVersion: "131.0",
+    presenceSupported: true,
+  });
   m.getCurrent.mockResolvedValue(null);
   m.startActivity.mockImplementation((id) => Promise.resolve(running(activity({ id }))));
   m.startActivityByName.mockImplementation((name) => Promise.resolve(running(activity({ name }))));
@@ -65,11 +78,24 @@ export function mockApi() {
   m.resetShortcuts.mockResolvedValue([]);
   m.suspendShortcuts.mockResolvedValue(undefined);
   m.resumeShortcuts.mockResolvedValue([]);
-  m.getPreferences.mockResolvedValue({ jiraBaseUrl: null, appKeys: {} });
+  m.getAway.mockResolvedValue(null);
+  m.resolveAway.mockResolvedValue(undefined);
+  const prefs = (p: Partial<api.Preferences> = {}): api.Preferences => ({
+    jiraBaseUrl: null,
+    appKeys: {},
+    options: { ...DEFAULT_OPTIONS },
+    ...p,
+  });
+  m.getPreferences.mockImplementation(() => Promise.resolve(prefs()));
   m.setJiraBaseUrl.mockImplementation((url) =>
-    Promise.resolve({ jiraBaseUrl: url.trim().replace(/\/$/, "") || null, appKeys: {} }),
+    Promise.resolve(prefs({ jiraBaseUrl: url.trim().replace(/\/$/, "") || null })),
   );
-  m.setAppKeys.mockImplementation((keys) => Promise.resolve({ jiraBaseUrl: null, appKeys: keys }));
+  m.setAppKeys.mockImplementation((keys) => Promise.resolve(prefs({ appKeys: keys })));
+  m.setOptions.mockImplementation((options) => Promise.resolve(prefs({ options })));
+  m.listBackups.mockResolvedValue({ dir: "C:\\data\\backups", files: [] });
+  m.backupNow.mockResolvedValue(null);
+  m.restoreBackup.mockResolvedValue(true);
+  m.openFolder.mockResolvedValue(undefined);
   m.openJira.mockResolvedValue(undefined);
   m.getCatalog.mockResolvedValue([]);
   m.updateActivity.mockImplementation((id, patch) =>
@@ -87,6 +113,7 @@ export function mockApi() {
   m.onTrackingChanged.mockImplementation(subscribable("trackingChanged"));
   m.onLauncherOpened.mockImplementation(subscribable("launcherOpened"));
   m.onRecoveryPending.mockImplementation(subscribable("recoveryPending"));
+  m.onAwayPending.mockImplementation(subscribable("awayPending"));
   m.onPreferencesChanged.mockImplementation(subscribable("preferencesChanged"));
   m.onWindowBlur.mockImplementation(subscribable("windowBlur"));
   return m;

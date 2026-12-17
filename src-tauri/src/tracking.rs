@@ -8,7 +8,7 @@ use timetracking_core::shortcuts::ShortcutAction;
 use timetracking_core::{EntryWithActivity, Result};
 
 use crate::state::AppState;
-use crate::{tray, windows};
+use crate::{notify, tray, windows};
 
 /// Événement envoyé aux fenêtres quand l'activité en cours ou l'historique change.
 pub const CHANGED_EVENT: &str = "tracking-changed";
@@ -23,10 +23,16 @@ fn with_change<T>(
     action: impl FnOnce(&mut timetracking_core::Store) -> Result<T>,
 ) -> Result<T> {
     let state = app.state::<AppState>();
-    let result = action(&mut state.store());
+    let (result, before, after) = {
+        let mut store = state.store();
+        let before = store.current().ok().flatten();
+        let result = action(&mut store);
+        (result, before, store.current().ok().flatten())
+    };
     if result.is_ok() {
         state.clear_undo();
         notify_changed(app);
+        notify::after_switch(app, before.as_ref(), after.as_ref());
     }
     result
 }

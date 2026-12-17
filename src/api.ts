@@ -100,15 +100,63 @@ export interface ActivityPatch {
 /** Raccourcis internes personnalisés : action → touche (`null` : désactivé). */
 export type AppKeyOverrides = Record<string, string | null>;
 
+export type Theme = "system" | "light" | "dark";
+
+/** Options générales (apparence, absences, notifications, sauvegardes). */
+export interface Options {
+  theme: Theme;
+  /** Proposer de retirer le temps passé loin du PC. */
+  awayEnabled: boolean;
+  /** Inactivité (minutes) à partir de laquelle on est absent : 1 à 240. */
+  awayMinutes: number;
+  /** Notification quand l'activité change hors de la fenêtre principale. */
+  notifyOnSwitch: boolean;
+  /** Rappel « Toujours sur X ? » toutes les N heures (0 : jamais), 0 à 12. */
+  reminderHours: number;
+  /** Sauvegardes quotidiennes conservées : 1 à 365. */
+  backupKeep: number;
+}
+
 export interface Preferences {
   jiraBaseUrl: string | null;
   appKeys: AppKeyOverrides;
+  options: Options;
 }
 
 export interface AppInfo {
   version: string;
   dataDir: string;
+  logDir: string;
+  tauriVersion: string;
+  webviewVersion: string | null;
+  /** La détection des absences fonctionne-t-elle sur ce système ? */
+  presenceSupported: boolean;
 }
+
+/** Absence (session verrouillée, inactivité) pendant une activité en cours. */
+export interface PendingAway {
+  running: EntryWithActivity;
+  from: IsoDate;
+  to: IsoDate;
+}
+
+/** `remove` : retirer ce temps ; `stop` : arrêter au départ ; `keep` : le garder. */
+export type AwayChoice = "remove" | "stop" | "keep";
+
+export interface BackupFile {
+  name: string;
+  path: string;
+  size: number;
+  /** `AAAA-MM-JJ` pour une sauvegarde quotidienne, `null` pour une autre copie. */
+  date: string | null;
+}
+
+export interface Backups {
+  dir: string;
+  files: BackupFile[];
+}
+
+export type Folder = "data" | "backups" | "logs";
 
 // ------------------------------------------------------------- commandes
 
@@ -173,6 +221,10 @@ export const getRecovery = () => invoke<Recovery | null>("get_recovery");
 export const resolveRecovery = (choice: RecoveryChoice) =>
   invoke<void>("resolve_recovery", { choice });
 
+export const getAway = () => invoke<PendingAway | null>("get_away");
+
+export const resolveAway = (choice: AwayChoice) => invoke<void>("resolve_away", { choice });
+
 export const getShortcuts = () => invoke<ShortcutStatus[]>("get_shortcuts");
 
 /**
@@ -197,6 +249,18 @@ export const setJiraBaseUrl = (url: string) => invoke<Preferences>("set_jira_bas
 export const setAppKeys = (keys: AppKeyOverrides) => invoke<Preferences>("set_app_keys", { keys });
 
 /** Ouvre le ticket dans le navigateur (adresse JIRA des réglages). */
+export const setOptions = (options: Options) => invoke<Preferences>("set_options", { options });
+
+export const listBackups = () => invoke<Backups>("list_backups");
+
+/** Copie des données dans un fichier choisi ; `null` si annulé. */
+export const backupNow = () => invoke<string | null>("backup_now");
+
+/** Restaure le fichier indiqué, ou celui choisi (`null`) ; `false` si annulé. */
+export const restoreBackup = (path: string | null) => invoke<boolean>("restore_backup", { path });
+
+export const openFolder = (folder: Folder) => invoke<void>("open_folder", { folder });
+
 export const openJira = (key: string) => invoke<void>("open_jira", { key });
 
 export const getCatalog = () => invoke<CatalogItem[]>("catalog");
@@ -240,6 +304,9 @@ export const onPreferencesChanged = (cb: () => void) => listen("preferences-chan
 
 /** Une activité est restée en cours pendant une absence de l'application. */
 export const onRecoveryPending = (cb: () => void) => listen("recovery-pending", () => cb());
+
+/** Une absence est à traiter (retour après verrouillage ou inactivité). */
+export const onAwayPending = (cb: () => void) => listen("away-pending", () => cb());
 
 // ---------------------------------------------------------------- fenêtre
 

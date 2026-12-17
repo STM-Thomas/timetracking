@@ -55,6 +55,11 @@ const MIGRATIONS: &[&str] = &[
     "#,
 ];
 
+/// Version du schéma créé par cette version de l'application.
+pub fn schema_version() -> i64 {
+    MIGRATIONS.len() as i64
+}
+
 pub fn configure(conn: &mut Connection) -> Result<()> {
     conn.busy_timeout(Duration::from_secs(5))?;
     conn.pragma_update(None, "foreign_keys", true)?;

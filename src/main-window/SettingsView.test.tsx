@@ -167,4 +167,142 @@ describe("SettingsView", () => {
     expect(await screen.findByText("https://jira.example.fr/browse/IVLIS-123")).toBeInTheDocument();
     expect(input).toHaveValue("https://jira.example.fr");
   });
+
+  it("enregistre aussitôt le thème, les absences et les rappels", async () => {
+    const user = userEvent.setup();
+    render(<SettingsView />);
+    await user.click(await screen.findByRole("radio", { name: "Sombre" }));
+    expect(api.setOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ theme: "dark", awayMinutes: 10 }),
+    );
+
+    const minutes = screen.getByRole("spinbutton", { name: /Absent après/ });
+    await user.clear(minutes);
+    await user.type(minutes, "500{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Entre 1 et 240.");
+    expect(api.setOptions).toHaveBeenCalledTimes(1);
+    await user.clear(minutes);
+    await user.type(minutes, "15");
+    await user.tab();
+    expect(api.setOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ theme: "dark", awayMinutes: 15 }),
+    );
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: /Rappeler l'activité en cours/ }),
+      "toutes les 3 h",
+    );
+    expect(api.setOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayMinutes: 15, reminderHours: 3 }),
+    );
+
+    await user.click(screen.getByRole("checkbox", { name: /retirer le temps d'absence/ }));
+    expect(api.setOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ awayEnabled: false }),
+    );
+    expect(minutes).toBeDisabled();
+  });
+
+  it("rétablit l'option si l'enregistrement est refusé", async () => {
+    api.setOptions.mockRejectedValue("réglage refusé");
+    const user = userEvent.setup();
+    render(<SettingsView />);
+    const box = await screen.findByRole("checkbox", { name: /Signaler chaque changement/ });
+    await user.click(box);
+    expect(await screen.findByText("réglage refusé")).toBeInTheDocument();
+    expect(box).not.toBeChecked();
+  });
+
+  it("signale que la détection des absences n'est pas disponible", async () => {
+    api.getAppInfo.mockResolvedValue({
+      ...(await api.getAppInfo()),
+      presenceSupported: false,
+    });
+    render(<SettingsView />);
+    expect(
+      await screen.findByText("La détection des absences n'est pas disponible sur ce système."),
+    ).toBeInTheDocument();
+  });
+
+  it("liste les sauvegardes et restaure après confirmation", async () => {
+    api.listBackups.mockResolvedValue({
+      dir: "C:\\data\\backups",
+      files: [
+        {
+          name: "timetracking-2026-12-17.db",
+          path: "C:\\data\\backups\\timetracking-2026-12-17.db",
+          size: 86_016,
+          date: "2026-12-17",
+        },
+        {
+          name: "avant-restauration-2026-12-10-101500.db",
+          path: "C:\\data\\backups\\avant-restauration-2026-12-10-101500.db",
+          size: 2_621_440,
+          date: null,
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<SettingsView />);
+    const table = await screen.findByRole("table", { name: "Sauvegardes disponibles" });
+    const [, daily, other] = within(table).getAllByRole("row") as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    expect(daily).toHaveTextContent("jeudi 17 décembre 2026");
+    expect(daily).toHaveTextContent("84 Ko");
+    expect(other).toHaveTextContent("avant-restauration-2026-12-10-101500.db");
+    expect(other).toHaveTextContent("2,5 Mo");
+
+    await user.click(within(daily).getByRole("button", { name: "Restaurer…" }));
+    const confirm = screen.getByRole("alertdialog", { name: "Restaurer une sauvegarde" });
+    expect(confirm).toHaveTextContent("jeudi 17 décembre 2026");
+    await user.click(within(confirm).getByRole("button", { name: "Annuler" }));
+    expect(api.restoreBackup).not.toHaveBeenCalled();
+
+    await user.click(within(daily).getByRole("button", { name: "Restaurer…" }));
+    await user.click(screen.getByRole("button", { name: "Restaurer" }));
+    expect(api.restoreBackup).toHaveBeenCalledWith("C:\\data\\backups\\timetracking-2026-12-17.db");
+    expect(await screen.findByRole("status")).toHaveTextContent("✓ Données restaurées");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("sauvegarde dans un fichier ou restaure un fichier choisi", async () => {
+    api.backupNow.mockResolvedValue("D:\\copie.db");
+    const user = userEvent.setup();
+    render(<SettingsView />);
+    expect(await screen.findByText("Aucune sauvegarde pour le moment.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sauvegarder maintenant…" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "✓ Données sauvegardées dans D:\\copie.db",
+    );
+
+    api.restoreBackup.mockResolvedValue(false);
+    await user.click(screen.getByRole("button", { name: "Restaurer depuis un fichier…" }));
+    await user.click(screen.getByRole("button", { name: "Choisir le fichier…" }));
+    expect(api.restoreBackup).toHaveBeenCalledWith(null);
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+
+    api.restoreBackup.mockRejectedValue("ce fichier n'est pas une sauvegarde de TimeTracking");
+    await user.click(screen.getByRole("button", { name: "Restaurer depuis un fichier…" }));
+    await user.click(screen.getByRole("button", { name: "Choisir le fichier…" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("n'est pas une sauvegarde");
+  });
+
+  it("présente l'application et ouvre ses dossiers", async () => {
+    const user = userEvent.setup();
+    render(<SettingsView />);
+    expect(await screen.findByText(/TimeTracking 1\.0\.0/)).toBeInTheDocument();
+    expect(screen.getByText("C:\\logs")).toBeInTheDocument();
+    const about = screen.getByText("Journaux").closest("dl")!;
+    const [data, logs] = within(about).getAllByRole("button", { name: "Ouvrir" }) as [
+      HTMLElement,
+      HTMLElement,
+    ];
+    await user.click(data);
+    await user.click(logs);
+    await user.click(screen.getByRole("button", { name: "Ouvrir le dossier" }));
+    expect(api.openFolder.mock.calls).toEqual([["data"], ["logs"], ["backups"]]);
+  });
 });

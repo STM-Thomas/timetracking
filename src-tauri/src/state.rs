@@ -4,9 +4,12 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
+use chrono::NaiveDate;
 use serde::Serialize;
 use timetracking_core::shortcuts::ShortcutAction;
 use timetracking_core::{Recovery, Store, Undo};
+
+use crate::presence::PendingAway;
 
 /// Raccourci tel qu'affiché dans l'interface, avec le résultat de son
 /// enregistrement auprès de Windows.
@@ -30,6 +33,12 @@ pub struct AppState {
     /// Activité restée en cours pendant que l'application ne tournait pas,
     /// en attente d'une décision de l'utilisateur.
     pub recovery: Mutex<Option<Recovery>>,
+    /// Absence pendant une activité, en attente d'une décision.
+    pub away: Mutex<Option<PendingAway>>,
+    /// Rappels déjà envoyés pour le créneau en cours : (créneau, nombre).
+    pub reminders: Mutex<Option<(i64, u32)>>,
+    /// Jour de la dernière sauvegarde automatique tentée.
+    pub last_backup_day: Mutex<Option<NaiveDate>>,
     /// Identifiant du raccourci (attribué par le plugin) → action.
     pub shortcut_actions: Mutex<HashMap<u32, ShortcutAction>>,
     pub shortcut_statuses: Mutex<Vec<ShortcutStatus>>,
@@ -54,6 +63,9 @@ impl AppState {
         Self {
             store: Mutex::new(store),
             recovery: Mutex::new(None),
+            away: Mutex::new(None),
+            reminders: Mutex::new(None),
+            last_backup_day: Mutex::new(None),
             shortcut_actions: Mutex::new(HashMap::new()),
             shortcut_statuses: Mutex::new(Vec::new()),
             undo_stack: Mutex::new(Vec::new()),

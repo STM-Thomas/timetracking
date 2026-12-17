@@ -1,60 +1,43 @@
 :root {
+  /* Couleurs : light-dark(clair, sombre), selon le thème de Windows ou celui
+     choisi dans les Réglages (attribut data-theme posé par l'interface). */
   color-scheme: light dark;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.45;
 
-  --fg: #1b1b1f;
-  --fg-muted: #5f6068;
-  --bg: #f3f3f5;
-  --surface: #ffffff;
-  --border: #dcdce2;
-  --accent: #2f5bd3;
-  --accent-fg: #ffffff;
-  --accent-soft: #e4ebfb;
-  --running: #1a7f43;
-  --running-soft: #e2f4e9;
-  --danger: #b3261e;
-  --jira: #0b57d0;
+  --fg: light-dark(#1b1b1f, #e6e6ea);
+  --fg-muted: light-dark(#5f6068, #a4a5ad);
+  --bg: light-dark(#f3f3f5, #1c1c20);
+  --surface: light-dark(#ffffff, #26262b);
+  --border: light-dark(#dcdce2, #3a3a42);
+  --accent: light-dark(#2f5bd3, #7a9cf0);
+  --accent-fg: light-dark(#ffffff, #10131c);
+  --accent-soft: light-dark(#e4ebfb, #2b3550);
+  --running: light-dark(#1a7f43, #6fd398);
+  --running-soft: light-dark(#e2f4e9, #1f3a2a);
+  --danger: light-dark(#b3261e, #f2b8b5);
+  --jira: light-dark(#0b57d0, #9cbcff);
   --radius: 6px;
 
   /* Teintes catégorielles des activités (palette validée : daltonisme, contraste). */
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
-  --series-5: #ee7fac;
-  --series-6: #008a17;
-  --series-7: #6a4ce2;
-  --series-8: #ec4647;
-  --grid-line: #e7e7e7;
+  --series-1: light-dark(#257de0, #338ced);
+  --series-2: light-dark(#f47230, #e76624);
+  --series-3: light-dark(#00b894, #00a888);
+  --series-4: light-dark(#f2a600, #d28e05);
+  --series-5: light-dark(#ee7fac, #e24d8b);
+  --series-6: light-dark(#008a17, #0aac23);
+  --series-7: light-dark(#6a4ce2, #9887ef);
+  --series-8: light-dark(#ec4647, #eb6263);
+  --grid-line: light-dark(#e7e7e7, #34343b);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fg: #e6e6ea;
-    --fg-muted: #a4a5ad;
-    --bg: #1c1c20;
-    --surface: #26262b;
-    --border: #3a3a42;
-    --accent: #7a9cf0;
-    --accent-fg: #10131c;
-    --accent-soft: #2b3550;
-    --running: #6fd398;
-    --running-soft: #1f3a2a;
-    --danger: #f2b8b5;
-    --jira: #9cbcff;
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 
-    --series-1: #338ced;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --series-4: #d28e05;
-    --series-5: #e24d8b;
-    --series-6: #0aac23;
-    --series-7: #9887ef;
-    --series-8: #eb6263;
-    --grid-line: #34343b;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -281,6 +264,9 @@ code {
 }
 
 .content {
+  /* Contient les éléments positionnés (libellés masqués…) : sinon, placés
+     plus bas que la hauteur de la fenêtre, ils allongent toute la page. */
+  position: relative;
   flex: 1;
   overflow: auto;
   padding: 1.25rem 1.5rem;
@@ -1190,6 +1176,64 @@ table.shortcuts td:nth-child(3) {
 .jira-form {
   align-items: flex-end;
   max-width: 40rem;
+}
+
+fieldset.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.choices legend {
+  float: left;
+  margin-right: 1.25rem;
+  padding: 0;
+}
+
+.setting-detail {
+  margin: 0.4rem 0 0 1.6rem;
+}
+
+.number-setting input {
+  width: 4.5rem;
+}
+
+.number-setting input:disabled {
+  opacity: 0.6;
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+table.backups {
+  min-width: 26rem;
+  margin-bottom: 0.5rem;
+}
+
+table.backups td.date::first-letter {
+  text-transform: uppercase;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+button.link-button:hover:not(:disabled) {
+  background: none;
 }
 
 .grow {
