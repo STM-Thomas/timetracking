@@ -1,0 +1,13 @@
+[package]
+name = "timetracking-core"
+description = "Règles métier de TimeTracking, indépendantes de l'interface."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+regex.workspace = true
+
+[lints]
+workspace = true

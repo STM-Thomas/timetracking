@@ -1,6 +1,6 @@
 # TimeTracking : solutions envisagées et plan de projet
 
-> Document de cadrage, version 1 (17/12/2026).
+> Document de cadrage, version 2 (17/12/2026) : décisions ajoutées au §10.
 > Objectif : un outil de suivi du temps de travail sur Windows 11, piloté au clavier, avec des vues calendrier et un tableau récapitulatif.
 
 ---
@@ -16,7 +16,7 @@
 | B5 | Vue calendrier **semaine** | MVP |
 | B6 | Vue calendrier des **semaines passées** (navigation dans l'historique) | MVP |
 | B7 | Récapitulatif dans les vues calendrier : total par jour et total sur la période affichée | MVP |
-| B8 | *« Affichage de l'ensemble des ac… »* : phrase coupée, voir la **question Q1** | à préciser |
+| B8 | Catalogue de toutes les activités (voir §5.4 et décision Q1) | Lot 5 |
 | B9 | Modifier une activité depuis les vues calendrier | MVP |
 | B10 | Tableau de toutes les saisies sur une plage de dates | MVP |
 
@@ -189,7 +189,7 @@ CREATE TABLE heartbeat (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL)
 - Modification directe dans le tableau, ou via la même fenêtre d'édition que le calendrier.
 - **Export CSV** (compatible Excel, séparateur `;`, UTF-8 avec BOM), et export Excel en option.
 
-### 5.4 Catalogue des activités (hypothèse pour B8)
+### 5.4 Catalogue des activités (B8)
 
 - Liste de toutes les activités avec : temps total, dernière utilisation, favori ★, couleur, archivage.
 - Renommage, fusion de doublons, tri des favoris (l'ordre détermine les raccourcis 1 à 9).
@@ -243,7 +243,6 @@ Le découpage permet d'avoir un outil **utilisable au quotidien dès la fin du l
 ### Évolutions possibles (après la 1.0)
 
 - Envoi des temps vers **JIRA (worklogs)** via l'API REST, avec un récapitulatif à valider en fin de journée ou de semaine.
-- Arrondi des durées (au quart d'heure) dans les exports.
 - Objectif d'heures quotidien ou hebdomadaire avec jauge.
 - Synchronisation entre plusieurs postes (dossier OneDrive ou serveur).
 - Graphiques (répartition par projet JIRA, par semaine).
@@ -288,12 +287,14 @@ Le lot 2 (calendrier) demande environ 2 à 3 jours de plus si le contrôle est d
 
 ---
 
-## 10. Questions à trancher avant de démarrer
+## 10. Décisions prises (17/12/2026)
 
-1. **Q1, besoin B8** : la phrase « Affichage de l'ensemble des ac… » est coupée. S'agit-il d'un **catalogue de toutes les activités** (hypothèse retenue au §5.4) ou d'autre chose ?
-2. **Description** : elle est rattachée à l'**activité** (commune à tous ses créneaux). Faut-il aussi une **note par créneau** (prévue dans le modèle, champ `note`) ?
-3. **Technologie** : Tauri/React (recommandé) ou .NET/WPF ?
-4. **JIRA** : un simple lien vers le ticket suffit-il, ou faut-il prévoir dès maintenant l'envoi des worklogs ?
-5. **Arrondis et règles d'imputation** : faut-il arrondir les durées (5, 15 minutes) dans les totaux ou les exports ?
-6. **Pauses** : faut-il une activité spéciale « Pause » ou « Déjeuner » exclue des totaux ?
-7. **Multi-postes** : l'outil sera-t-il utilisé sur un seul PC ?
+| # | Question | Décision |
+|---|----------|----------|
+| Q1 | Besoin B8 « Affichage de l'ensemble des ac… » | **Catalogue de toutes les activités**, comme décrit au §5.4 |
+| Q2 | Description ou note | La **description** reste attachée à l'activité (C1) et chaque **créneau** a sa propre **note** facultative (champ `time_entry.note`) |
+| Q3 | Technologie | **Tauri 2 + React/TypeScript + SQLite** (option B1) |
+| Q4 | JIRA | **Lien vers le ticket uniquement** pour l'instant. L'envoi des worklogs reste une évolution possible |
+| Q5 | Arrondis | **Aucun arrondi** : les durées sont affichées et exportées à la minute près |
+| Q6 | Pauses | **Pas d'activité « Pause » spéciale** : une pause est simplement une absence d'activité en cours |
+| Q7 | Multi-postes | Non tranché. Hypothèse retenue : **un seul PC**, données locales |
