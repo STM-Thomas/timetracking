@@ -98,7 +98,24 @@ button.primary {
   border-color: var(--accent);
 }
 
-input {
+button.danger {
+  color: var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+}
+
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+input,
+textarea {
   font: inherit;
   color: var(--fg);
   background: var(--surface);
@@ -108,6 +125,7 @@ input {
 }
 
 input:focus,
+textarea:focus,
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
@@ -403,6 +421,15 @@ tr.running td {
   color: var(--fg-muted);
 }
 
+.calendar-grid .fc-event:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.calendar-grid .fc-event.running {
+  cursor: pointer;
+}
+
 .calendar-body {
   flex: 1;
   min-height: 0;
@@ -424,6 +451,9 @@ tr.running td {
   --fc-today-bg-color: var(--accent-soft);
   --fc-now-indicator-color: var(--danger);
   --fc-event-border-color: transparent;
+  /* Aperçu d'une plage en cours de sélection. */
+  --fc-event-bg-color: var(--accent-soft);
+  --fc-event-text-color: var(--fg);
 }
 
 .calendar-grid .fc {
@@ -605,6 +635,8 @@ tr.running td {
 .overlay {
   position: fixed;
   inset: 0;
+  /* Au-dessus des couches du calendrier (créneaux, indicateur de l'heure). */
+  z-index: 100;
   display: grid;
   place-items: center;
   background: rgb(0 0 0 / 0.35);
@@ -630,6 +662,153 @@ tr.running td {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+}
+
+/* ------------------------------------------------- édition d'un créneau */
+
+.entry-dialog h2 {
+  margin-bottom: 1rem;
+}
+
+.entry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.field-label {
+  font-weight: 600;
+  font-size: 0.9em;
+}
+
+.field-hint {
+  color: var(--fg-muted);
+  font-size: 0.9em;
+}
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.field-row input[type="time"],
+.field-row input[disabled] {
+  width: 7rem;
+}
+
+.field-row .duration {
+  padding-bottom: 0.4rem;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.conflict p {
+  margin: 0 0 0.5rem;
+}
+
+.conflict-list {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius);
+}
+
+.conflict-list li + li {
+  margin-top: 0.25rem;
+}
+
+.conflict-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+
+.picker {
+  position: relative;
+}
+
+.picker input {
+  width: 100%;
+}
+
+.picker-list {
+  position: absolute;
+  z-index: 10;
+  inset: calc(100% + 2px) 0 auto;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.picker-list li {
+  padding: 0.35rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.picker-list li.selected {
+  background: var(--accent-soft);
+}
+
+/* ------------------------------------------------------------- message */
+
+.toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 200;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1rem;
+  color: var(--surface);
+  background: var(--fg);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+}
+
+.toast button.link {
+  color: var(--surface);
+  text-decoration: underline;
 }
 
 /* ---------------------------------------------------------------- lanceur */

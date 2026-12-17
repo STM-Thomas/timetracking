@@ -16,6 +16,7 @@ import {
 } from "../api";
 import { ActivityName } from "../components/ActivityName";
 import { formatClock } from "../format";
+import { sameName } from "../names";
 import { useNow } from "../hooks/useNow";
 import { useTauriEvent } from "../hooks/useTauriEvent";
 
@@ -24,10 +25,6 @@ type Item =
   | { kind: "create"; name: string };
 
 const SECTION_TITLES = { favorites: "Favoris", recent: "Récentes", results: null } as const;
-
-/** Comparaison de noms insensible à la casse et aux espaces superflus. */
-const sameName = (a: string, b: string) =>
-  a.trim().replace(/\s+/g, " ").toLowerCase() === b.trim().replace(/\s+/g, " ").toLowerCase();
 
 function buildItems(query: string, suggestions: LauncherSuggestions, results: Activity[]): Item[] {
   const trimmed = query.trim();

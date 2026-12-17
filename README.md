@@ -29,13 +29,24 @@ Dans le lanceur :
 
 **Calendrier** (fenêtre principale) : vue Jour ou Semaine. Chaque en-tête de jour affiche son total, et un panneau latéral donne le total de la période et la répartition par activité. Pour remonter dans les semaines passées, utilisez les flèches ou le champ « Aller au ». Un créneau qui passe minuit compte pour chacun des deux jours. Le créneau en cours s'allonge en temps réel.
 
-| Touche    | Action                        |
-| --------- | ----------------------------- |
-| `J` / `S` | Vue Jour / vue Semaine        |
-| `←` / `→` | Période précédente / suivante |
-| `A`       | Revenir à aujourd'hui         |
+| Touche    | Action                           |
+| --------- | -------------------------------- |
+| `J` / `S` | Vue Jour / vue Semaine           |
+| `←` / `→` | Période précédente / suivante    |
+| `A`       | Revenir à aujourd'hui            |
+| `N`       | Saisir un créneau passé          |
+| `Ctrl+Z`  | Annuler la dernière modification |
 
 Cliquer sur un jour dans la vue Semaine ouvre ce jour.
+
+**Modifier les créneaux** directement dans le calendrier :
+
+- glisser un créneau pour le déplacer, tirer son bord haut ou bas pour changer le début ou la fin (par pas de 5 minutes) ;
+- glisser sur une zone vide, ou utiliser le bouton « + Créneau », pour saisir un créneau oublié ;
+- cliquer sur un créneau (ou `Entrée` quand il a le focus) ouvre la fenêtre d'édition : activité (recherche ou création), jour, heures, note, **Supprimer**, **Scinder…**. Le créneau en cours s'y modifie aussi ; décocher « En cours » l'arrête à l'heure de fin indiquée ;
+- `Suppr` sur un créneau qui a le focus le supprime.
+
+Deux créneaux ne peuvent pas se chevaucher. Si une modification en créerait un, TimeTracking liste les créneaux en cause et propose de les **ajuster** : un voisin recouvert est supprimé, un voisin qui englobe la saisie est coupé en deux, un voisin qui déborde est raccourci. Chaque modification peut être annulée (`Ctrl+Z` ou « Annuler » dans le message affiché en bas de la fenêtre).
 
 - Démarrer une activité **arrête automatiquement** celle en cours.
 - Une référence JIRA (`IVLIS-123`) dans le nom est reconnue et mise en évidence.

@@ -10,6 +10,10 @@ use crate::model::{Activity, EntryWithActivity, Recovery, TimeEntry};
 use crate::shortcuts::{self, ShortcutBinding, ShortcutOverrides};
 use crate::{db, jira, search, time};
 
+mod edit;
+
+pub use edit::{Edited, EntryDraft, Undo};
+
 const ACTIVITY_COLUMNS: &str = "a.id, a.name, a.description, a.jira_key, a.favorite_rank, \
      a.color, a.archived, a.created_at, a.last_used_at";
 

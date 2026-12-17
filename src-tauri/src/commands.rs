@@ -6,9 +6,9 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
-use timetracking_core::{Activity, EntryWithActivity, Recovery};
+use timetracking_core::{Activity, Edited, EntryDraft, EntryWithActivity, Error, Recovery, Store};
 
-use crate::state::{AppState, ShortcutStatus, lock};
+use crate::state::{AppState, ShortcutStatus, UndoItem, lock};
 use crate::{tracking, windows};
 
 type CmdResult<T> = Result<T, String>;
@@ -94,6 +94,105 @@ pub fn entries_between(
     state.store().entries_between(from, to).map_err(err)
 }
 
+// ------------------------------------------------- modification des créneaux
+
+/// Résultat d'une modification de créneau.
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "camelCase")]
+pub enum EditOutcome {
+    Applied {
+        entry: EntryWithActivity,
+    },
+    /// Refusée car elle chevaucherait ces créneaux ; elle peut être refaite
+    /// en demandant d'ajuster les voisins.
+    Conflict {
+        conflicts: Vec<EntryWithActivity>,
+    },
+}
+
+/// Applique une modification, la rend annulable et prévient les fenêtres.
+fn edit<T>(
+    app: &AppHandle,
+    state: &AppState,
+    label: &'static str,
+    action: impl FnOnce(&mut Store) -> timetracking_core::Result<Edited<T>>,
+) -> timetracking_core::Result<T> {
+    let Edited { value, undo } = action(&mut state.store())?;
+    state.push_undo(UndoItem { label, undo });
+    tracking::notify_changed(app);
+    Ok(value)
+}
+
+fn outcome(result: timetracking_core::Result<EntryWithActivity>) -> CmdResult<EditOutcome> {
+    match result {
+        Ok(entry) => Ok(EditOutcome::Applied { entry }),
+        Err(Error::Overlap(conflicts)) => Ok(EditOutcome::Conflict { conflicts }),
+        Err(e) => Err(err(e)),
+    }
+}
+
+#[tauri::command]
+pub fn create_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    draft: EntryDraft,
+    adjust: bool,
+) -> CmdResult<EditOutcome> {
+    outcome(edit(&app, &state, "Créneau ajouté", |s| {
+        s.create_entry(&draft, adjust, Utc::now())
+    }))
+}
+
+#[tauri::command]
+pub fn update_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    entry_id: i64,
+    draft: EntryDraft,
+    adjust: bool,
+) -> CmdResult<EditOutcome> {
+    outcome(edit(&app, &state, "Créneau modifié", |s| {
+        s.update_entry(entry_id, &draft, adjust, Utc::now())
+    }))
+}
+
+#[tauri::command]
+pub fn delete_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    entry_id: i64,
+) -> CmdResult<EntryWithActivity> {
+    edit(&app, &state, "Créneau supprimé", |s| {
+        s.delete_entry(entry_id)
+    })
+    .map_err(err)
+}
+
+#[tauri::command]
+pub fn split_entry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    entry_id: i64,
+    at: DateTime<Utc>,
+) -> CmdResult<EntryWithActivity> {
+    edit(&app, &state, "Créneau scindé", |s| {
+        s.split_entry(entry_id, at, Utc::now())
+    })
+    .map_err(err)
+}
+
+/// Annule la dernière modification. Renvoie sa description, ou `None` s'il
+/// n'y a rien à annuler.
+#[tauri::command]
+pub fn undo_edit(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Option<String>> {
+    let Some(item) = state.pop_undo() else {
+        return Ok(None);
+    };
+    state.store().undo(&item.undo).map_err(err)?;
+    tracking::notify_changed(&app);
+    Ok(Some(item.label.into()))
+}
+
 // -------------------------------------------------------------- activités
 
 #[derive(Serialize)]
@@ -116,6 +215,21 @@ pub fn launcher_suggestions(state: State<'_, AppState>) -> CmdResult<LauncherSug
         .take(RECENT_LIMIT)
         .collect();
     Ok(LauncherSuggestions { favorites, recent })
+}
+
+/// Activité portant ce nom, créée si elle n'existe pas encore.
+#[tauri::command]
+pub fn ensure_activity(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+) -> CmdResult<Activity> {
+    let activity = state
+        .store()
+        .find_or_create_activity(&name, None, Utc::now())
+        .map_err(err)?;
+    tracking::notify_changed(&app);
+    Ok(activity)
 }
 
 #[tauri::command]
@@ -172,6 +286,7 @@ pub fn resolve_recovery(
 ) -> CmdResult<()> {
     if let RecoveryChoice::StopAt { at } = choice {
         state.store().stop_at(at).map_err(err)?;
+        state.clear_undo();
         tracking::notify_changed(&app);
     }
     *lock(&state.recovery) = None;

@@ -45,6 +45,24 @@ export interface Recovery {
   lastSeenAt: IsoDate;
 }
 
+/** Créneau saisi dans le calendrier. */
+export interface EntryDraft {
+  activityId: number;
+  startedAt: IsoDate;
+  /** `null` uniquement pour le créneau en cours, qui le reste. */
+  endedAt: IsoDate | null;
+  note: string | null;
+}
+
+/**
+ * Résultat d'une modification : appliquée, ou refusée parce qu'elle
+ * chevaucherait d'autres créneaux (elle peut alors être refaite en ajustant
+ * ces voisins).
+ */
+export type EditOutcome =
+  | { status: "applied"; entry: EntryWithActivity }
+  | { status: "conflict"; conflicts: EntryWithActivity[] };
+
 export type RecoveryChoice = { action: "stopAt"; at: IsoDate } | { action: "keepRunning" };
 
 export interface LauncherSuggestions {
@@ -85,6 +103,24 @@ export const setEntryNote = (entryId: number, note: string | null) =>
 
 export const entriesBetween = (from: IsoDate, to: IsoDate) =>
   invoke<EntryWithActivity[]>("entries_between", { from, to });
+
+export const createEntry = (draft: EntryDraft, adjust = false) =>
+  invoke<EditOutcome>("create_entry", { draft, adjust });
+
+export const updateEntry = (entryId: number, draft: EntryDraft, adjust = false) =>
+  invoke<EditOutcome>("update_entry", { entryId, draft, adjust });
+
+export const deleteEntry = (entryId: number) =>
+  invoke<EntryWithActivity>("delete_entry", { entryId });
+
+export const splitEntry = (entryId: number, at: IsoDate) =>
+  invoke<EntryWithActivity>("split_entry", { entryId, at });
+
+/** Annule la dernière modification ; renvoie sa description, ou `null`. */
+export const undoEdit = () => invoke<string | null>("undo_edit");
+
+/** Activité portant ce nom, créée si besoin. */
+export const ensureActivity = (name: string) => invoke<Activity>("ensure_activity", { name });
 
 export const launcherSuggestions = () => invoke<LauncherSuggestions>("launcher_suggestions");
 
