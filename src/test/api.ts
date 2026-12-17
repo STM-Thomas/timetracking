@@ -1,0 +1,88 @@
+/**
+ * Outils de test : valeurs par défaut pour le module `api` simulé
+ * (`vi.mock("../api")` dans le fichier de test) et émission d'événements.
+ */
+import { vi } from "vitest";
+import * as api from "../api";
+import type { Activity, EntryWithActivity } from "../api";
+
+type Listener = () => void;
+const listeners = new Map<string, Set<Listener>>();
+
+function subscribable(name: string) {
+  return (cb: Listener) => {
+    const set = listeners.get(name) ?? new Set<Listener>();
+    set.add(cb);
+    listeners.set(name, set);
+    return Promise.resolve(() => {
+      set.delete(cb);
+    });
+  };
+}
+
+/** Déclenche un événement simulé (`trackingChanged`, `launcherOpened`…). */
+export function emit(
+  name: "trackingChanged" | "launcherOpened" | "recoveryPending" | "windowBlur",
+) {
+  listeners.get(name)?.forEach((cb) => cb());
+}
+
+export function mockApi() {
+  listeners.clear();
+  const m = vi.mocked(api);
+  m.getAppInfo.mockResolvedValue({ version: "0.1.0", dataDir: "C:\\data" });
+  m.getCurrent.mockResolvedValue(null);
+  m.startActivity.mockImplementation((id) => Promise.resolve(running(activity({ id }))));
+  m.startActivityByName.mockImplementation((name) => Promise.resolve(running(activity({ name }))));
+  m.stopActivity.mockResolvedValue(null);
+  m.resumeLastActivity.mockImplementation(() => Promise.resolve(running(activity())));
+  m.setEntryNote.mockImplementation(() => Promise.resolve(running(activity())));
+  m.entriesBetween.mockResolvedValue([]);
+  m.launcherSuggestions.mockResolvedValue({ favorites: [], recent: [] });
+  m.searchActivities.mockResolvedValue([]);
+  m.setFavorite.mockImplementation((id, favorite) =>
+    Promise.resolve(activity({ id, favoriteRank: favorite ? 1 : null })),
+  );
+  m.getRecovery.mockResolvedValue(null);
+  m.resolveRecovery.mockResolvedValue(undefined);
+  m.getShortcuts.mockResolvedValue([]);
+  m.getAutostart.mockResolvedValue(false);
+  m.setAutostart.mockImplementation((enabled) => Promise.resolve(enabled));
+  m.openLauncher.mockResolvedValue(undefined);
+  m.hideLauncher.mockResolvedValue(undefined);
+  m.currentWindowLabel.mockReturnValue("main");
+  m.onTrackingChanged.mockImplementation(subscribable("trackingChanged"));
+  m.onLauncherOpened.mockImplementation(subscribable("launcherOpened"));
+  m.onRecoveryPending.mockImplementation(subscribable("recoveryPending"));
+  m.onWindowBlur.mockImplementation(subscribable("windowBlur"));
+  return m;
+}
+
+let nextId = 100;
+
+export function activity(overrides: Partial<Activity> = {}): Activity {
+  const id = overrides.id ?? nextId++;
+  return {
+    id,
+    name: `Activité ${id}`,
+    description: null,
+    jiraKey: null,
+    favoriteRank: null,
+    color: null,
+    archived: false,
+    createdAt: "2026-12-17T08:00:00.000Z",
+    lastUsedAt: null,
+    ...overrides,
+  };
+}
+
+export function running(
+  act: Activity,
+  startedAt = "2026-12-17T08:00:00.000Z",
+  note: string | null = null,
+): EntryWithActivity {
+  return {
+    entry: { id: nextId++, activityId: act.id, startedAt, endedAt: null, note },
+    activity: act,
+  };
+}

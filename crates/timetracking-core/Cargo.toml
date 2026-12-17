@@ -1,0 +1,20 @@
+[package]
+name = "timetracking-core"
+description = "Règles métier de TimeTracking, indépendantes de l'interface."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["std", "clock", "serde"] }
+regex.workspace = true
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+thiserror = "2"
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

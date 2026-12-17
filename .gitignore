@@ -1,0 +1,12 @@
+# Dépendances et builds
+node_modules/
+dist/
+target/
+src-tauri/gen/schemas/
+
+# Divers
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
