@@ -22,6 +22,8 @@ import { useNow } from "../hooks/useNow";
 import { useTauriEvent } from "../hooks/useTauriEvent";
 import { activityColor, activityTint } from "./colors";
 import { dialogOpen, isTypingTarget } from "../keyboard";
+import { usePreferences } from "../preferences/context";
+import { keyHint, matches, type AppKeyAction } from "../preferences/keymap";
 import {
   breakdownByActivity,
   dayKey,
@@ -89,29 +91,29 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
     openCreateRange(start, end);
   }, [mode, anchor, openCreateRange]);
 
-  // Raccourcis : ← → période, J jour, S semaine, A aujourd'hui, N nouveau
-  // créneau (Ctrl+Z : voir useEntryEditing).
-  const latest = useRef({ mode, anchor, onModeChange, onAnchorChange, openCreate });
+  // Raccourcis (personnalisables) : ← → période, J jour, S semaine,
+  // A aujourd'hui, N nouveau créneau (Ctrl+Z : voir useEntryEditing).
+  const { keymap } = usePreferences();
+  const latest = useRef({ mode, anchor, onModeChange, onAnchorChange, openCreate, keymap });
   useEffect(() => {
-    latest.current = { mode, anchor, onModeChange, onAnchorChange, openCreate };
+    latest.current = { mode, anchor, onModeChange, onAnchorChange, openCreate, keymap };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.altKey || e.metaKey) return;
       if (isTypingTarget(e.target) || dialogOpen()) return;
-      const { mode, anchor, onModeChange, onAnchorChange, openCreate } = latest.current;
-      const actions: Record<string, () => void> = {
-        ArrowLeft: () => onAnchorChange(shiftAnchor(mode, anchor, -1)),
-        ArrowRight: () => onAnchorChange(shiftAnchor(mode, anchor, 1)),
-        j: () => onModeChange("day"),
-        s: () => onModeChange("week"),
-        a: () => onAnchorChange(new Date()),
-        n: openCreate,
-      };
-      const action = actions[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      const { mode, anchor, onModeChange, onAnchorChange, openCreate, keymap } = latest.current;
+      const actions: [AppKeyAction, () => void][] = [
+        ["previous", () => onAnchorChange(shiftAnchor(mode, anchor, -1))],
+        ["next", () => onAnchorChange(shiftAnchor(mode, anchor, 1))],
+        ["dayView", () => onModeChange("day")],
+        ["weekView", () => onModeChange("week")],
+        ["today", () => onAnchorChange(new Date())],
+        ["newEntry", openCreate],
+      ];
+      const action = actions.find(([id]) => matches(keymap, id, e));
       if (action) {
         e.preventDefault();
-        action();
+        action[1]();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -191,7 +193,7 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         openEdit({ entry, activity });
-      } else if (e.key === "Delete") {
+      } else if (matches(latest.current.keymap, "deleteEntry", e)) {
         e.preventDefault();
         removeEntry(entry.id);
       }
@@ -261,24 +263,30 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
         <div className="button-group">
           <button
             aria-label={mode === "day" ? "Jour précédent" : "Semaine précédente"}
-            title="Période précédente (←)"
+            title={`Période précédente${keyHint(keymap, "previous")}`}
             onClick={() => onAnchorChange(shiftAnchor(mode, anchor, -1))}
           >
             ‹
           </button>
-          <button title="Aujourd'hui (A)" onClick={() => onAnchorChange(new Date())}>
+          <button
+            title={`Aujourd'hui${keyHint(keymap, "today")}`}
+            onClick={() => onAnchorChange(new Date())}
+          >
             Aujourd'hui
           </button>
           <button
             aria-label={mode === "day" ? "Jour suivant" : "Semaine suivante"}
-            title="Période suivante (→)"
+            title={`Période suivante${keyHint(keymap, "next")}`}
             onClick={() => onAnchorChange(shiftAnchor(mode, anchor, 1))}
           >
             ›
           </button>
         </div>
         <h2 className="calendar-title">{periodTitle(mode, period)}</h2>
-        <button title="Saisir un créneau passé (N)" onClick={openCreate}>
+        <button
+          title={`Saisir un créneau passé${keyHint(keymap, "newEntry")}`}
+          onClick={openCreate}
+        >
           + Créneau
         </button>
         <label className="goto">
@@ -296,14 +304,14 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
         <div className="segmented" role="group" aria-label="Affichage">
           <button
             aria-pressed={mode === "day"}
-            title="Vue Jour (J)"
+            title={`Vue Jour${keyHint(keymap, "dayView")}`}
             onClick={() => onModeChange("day")}
           >
             Jour
           </button>
           <button
             aria-pressed={mode === "week"}
-            title="Vue Semaine (S)"
+            title={`Vue Semaine${keyHint(keymap, "weekView")}`}
             onClick={() => onModeChange("week")}
           >
             Semaine

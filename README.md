@@ -16,6 +16,8 @@ TimeTracking tourne en permanence dans la **zone de notification**, près de l'h
 | `Ctrl+Alt+F1` … `F9` | Démarrer le favori n° 1 à 9                                    |
 | `Ctrl+Alt+T`         | Afficher la fenêtre principale                                 |
 
+Ces raccourcis (et les touches de la fenêtre principale indiquées plus bas) se changent dans **Réglages**.
+
 Dans le lanceur :
 
 | Touche                | Action                                                       |
@@ -54,6 +56,20 @@ Deux créneaux ne peuvent pas se chevaucher. Si une modification en créerait un
 - « Regrouper » par activité ou par jour affiche des sous-totaux et la part de chaque groupe. Un clic sur l'en-tête Date, Durée ou Activité trie la liste.
 - Cliquer sur une ligne (ou `Entrée`) ouvre la même fenêtre d'édition que le calendrier. `Suppr` supprime la ligne, `↑` `↓` passent d'une ligne à l'autre, `N` saisit un créneau et `Ctrl+Z` annule.
 - **Exporter CSV** produit un fichier qui s'ouvre directement dans Excel (séparateur `;`, UTF-8). **Exporter Excel** produit un classeur `.xlsx` avec trois feuilles : les créneaux, le total par activité et le total par jour. Seuls les créneaux filtrés sont exportés. Une fois le fichier enregistré, le bouton « Ouvrir » du message l'ouvre.
+
+**Activités** (onglet « Activités », touche `C`) : catalogue de toutes les activités, avec le temps total, le nombre de créneaux et la date de dernière utilisation. Le tri se fait par nom, temps ou date, et la recherche (`Ctrl+F`) porte sur le nom, la clé JIRA et la description.
+
+- ☆ / ★ ajoute une activité aux favoris ou l'en retire. Le panneau « Favoris » fixe leur ordre (boutons ↑ ↓, ou `Alt+↑` `Alt+↓`), qui donne les raccourcis `Ctrl+Alt+F1` à `F9` et les touches `Alt+1` à `Alt+9` du lanceur.
+- « Modifier… » change le nom (la référence JIRA est recalculée), la description et la couleur : automatique, une des huit teintes de la palette (adaptées au thème clair et sombre) ou une couleur libre.
+- « Fusionner… » regroupe deux doublons : les créneaux de l'activité sont rattachés à celle que l'on choisit, puis elle est supprimée. Cette opération ne peut pas être annulée.
+- « Archiver » retire une activité du lanceur, des favoris et de la recherche, sans toucher à ses créneaux. « Afficher les archivées » permet de les retrouver. Démarrer une activité archivée la ressort des archives.
+- « Supprimer » n'est proposé que pour une activité sans aucun créneau, par exemple une faute de frappe.
+
+**Réglages** :
+
+- **Raccourcis globaux** : « Modifier », puis taper la nouvelle combinaison. Elle doit comporter Ctrl, Alt ou Win (sauf F1 à F24). Les raccourcis existants sont suspendus pendant la saisie. Une combinaison déjà attribuée à une autre action est refusée. Si Windows la refuse parce qu'une autre application l'utilise, l'ancienne est conservée et un message invite à en choisir une autre. Un avertissement signale les combinaisons `Ctrl+Alt+chiffre`, qui équivalent à AltGr sur un clavier AZERTY et empêchent de taper `@ # { [ | \`.
+- **Touches de la fenêtre principale** (`J`, `S`, `A`, `←` `→`, `T`, `C`, `N`, `Suppr`, `Ctrl+Z`, `Ctrl+F`) : même principe. `Entrée`, `Échap`, `Tab` et `↑` `↓` gardent leur rôle dans les listes et les dialogues.
+- **JIRA** : avec l'adresse du serveur (par exemple `https://jira.entreprise.fr`), les références comme `IVLIS-123` deviennent des liens qui ouvrent le ticket dans le navigateur. Ces liens apparaissent dans le bandeau, le tableau, le catalogue et la répartition du calendrier.
 
 - Démarrer une activité **arrête automatiquement** celle en cours.
 - Une référence JIRA (`IVLIS-123`) dans le nom est reconnue et mise en évidence.

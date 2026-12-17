@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { deleteEntry, undoEdit, type EditOutcome, type EntryWithActivity } from "../api";
 import { Toast, type ToastAction, type ToastMessage } from "../components/Toast";
-import { dialogOpen, isTypingTarget, isUndoKey } from "../keyboard";
+import { dialogOpen, isTypingTarget } from "../keyboard";
+import { usePreferences } from "../preferences/context";
+import { matches } from "../preferences/keymap";
 import { ConflictDialog } from "./ConflictDialog";
 import { EntryDialog, type DialogTarget } from "./EntryDialog";
 
@@ -91,16 +93,18 @@ export function useEntryEditing(onError: (e: unknown) => void): EntryEditing {
     [],
   );
 
-  // Ctrl+Z, hors des champs de saisie (qui gardent leur propre annulation).
+  // Ctrl+Z (personnalisable), hors des champs de saisie, qui gardent leur
+  // propre annulation.
+  const { keymap } = usePreferences();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!isUndoKey(e) || isTypingTarget(e.target) || dialogOpen()) return;
+      if (!matches(keymap, "undo", e) || isTypingTarget(e.target) || dialogOpen()) return;
       e.preventDefault();
       undo();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undo]);
+  }, [undo, keymap]);
 
   const resolvePending = (adjust: boolean) => {
     if (!pending) return;

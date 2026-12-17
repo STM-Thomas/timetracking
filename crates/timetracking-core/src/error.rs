@@ -55,6 +55,44 @@ pub enum Error {
 
     #[error("échec de la création du fichier Excel : {0}")]
     Export(String),
+
+    #[error("« {0} » n'est pas une couleur valide")]
+    InvalidColor(String),
+
+    #[error("l'activité « {0} » est archivée")]
+    Archived(String),
+
+    #[error(
+        "l'activité « {name} » a {count} créneau{} : elle ne peut pas être supprimée (archivez-la ou fusionnez-la plutôt)",
+        if *.count > 1 { "x" } else { "" }
+    )]
+    ActivityInUse { name: String, count: i64 },
+
+    #[error("choisissez au moins une autre activité à fusionner")]
+    NothingToMerge,
+
+    #[error("une activité ne peut pas être fusionnée avec elle-même")]
+    MergeIntoItself,
+
+    #[error(
+        "l'adresse JIRA doit commencer par http:// ou https:// (ex. https://jira.entreprise.fr)"
+    )]
+    InvalidJiraUrl,
+
+    #[error("aucune adresse JIRA n'est configurée (voir Réglages)")]
+    JiraNotConfigured,
+
+    #[error("« {0} » n'est pas une référence JIRA")]
+    InvalidJiraKey(String),
+
+    #[error("raccourci inconnu : {0}")]
+    UnknownShortcut(String),
+
+    #[error("combinaison invalide : {0}")]
+    InvalidAccelerator(String),
+
+    #[error("{accelerator} est déjà utilisé pour « {label} »")]
+    ShortcutConflict { accelerator: String, label: String },
 }
 
 fn conflicts_label(count: usize) -> String {

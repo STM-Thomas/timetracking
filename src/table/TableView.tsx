@@ -22,6 +22,8 @@ import { formatDuration } from "../format";
 import { useNow } from "../hooks/useNow";
 import { useTauriEvent } from "../hooks/useTauriEvent";
 import { dialogOpen, isTypingTarget } from "../keyboard";
+import { usePreferences } from "../preferences/context";
+import { formatKey, keyHint, matches } from "../preferences/keymap";
 import { buildExport, exportFileName, type ExportFormat } from "./exportDoc";
 import {
   buildRows,
@@ -166,24 +168,24 @@ export function TableView({ range, onRangeChange }: Props) {
       .finally(() => setExporting(false));
   };
 
-  // Raccourcis : Ctrl+F filtre, N nouveau créneau (Ctrl+Z : voir useEntryEditing).
-  const latest = useRef({ createEntry });
+  // Raccourcis (personnalisables) : Ctrl+F filtre, N nouveau créneau
+  // (Ctrl+Z : voir useEntryEditing).
+  const { keymap } = usePreferences();
+  const latest = useRef({ createEntry, keymap });
   useEffect(() => {
-    latest.current = { createEntry };
+    latest.current = { createEntry, keymap };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (dialogOpen()) return;
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
+      const { createEntry, keymap } = latest.current;
+      if (matches(keymap, "search", e)) {
         e.preventDefault();
         searchRef.current?.focus();
         searchRef.current?.select();
-        return;
-      }
-      if (e.ctrlKey || e.altKey || e.metaKey || isTypingTarget(e.target)) return;
-      if (e.key.toLowerCase() === "n") {
+      } else if (matches(keymap, "newEntry", e) && !isTypingTarget(e.target)) {
         e.preventDefault();
-        latest.current.createEntry();
+        createEntry();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -195,7 +197,7 @@ export function TableView({ range, onRangeChange }: Props) {
     if (e.key === "Enter") {
       e.preventDefault();
       openEdit(row.item);
-    } else if (e.key === "Delete") {
+    } else if (matches(keymap, "deleteEntry", e)) {
       e.preventDefault();
       removeEntry(row.item.entry.id);
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -215,7 +217,7 @@ export function TableView({ range, onRangeChange }: Props) {
         key={row.key}
         tabIndex={0}
         className={`entry-row${row.running ? " running" : ""}`}
-        title="Entrée ou clic : modifier · Suppr : supprimer"
+        title={`Entrée ou clic : modifier${keymap.deleteEntry ? ` · ${formatKey(keymap.deleteEntry)} : supprimer` : ""}`}
         onClick={() => openEdit(row.item)}
         onKeyDown={(e) => onRowKeyDown(e, row)}
       >
@@ -241,7 +243,7 @@ export function TableView({ range, onRangeChange }: Props) {
         <td className="num">{formatDuration(row.duration)}</td>
         <td>
           <span className="swatch" style={{ background: activityColor(activity) }} />
-          <ActivityName activity={activity} />
+          <ActivityName activity={activity} link />
         </td>
         <td className="muted clamp">{activity.description}</td>
         <td className="clamp">{entry.note}</td>
@@ -252,7 +254,7 @@ export function TableView({ range, onRangeChange }: Props) {
   const renderGroup = (group: Group) => {
     const open = !collapsed.has(group.key);
     const label = group.activity ? (
-      <ActivityName activity={group.activity} />
+      <ActivityName activity={group.activity} link />
     ) : (
       <span className="first-upper">{group.day ? longDayLabel(group.day) : ""}</span>
     );
@@ -323,7 +325,10 @@ export function TableView({ range, onRangeChange }: Props) {
           </span>
         )}
         <span className="spacer" />
-        <button title="Saisir un créneau passé (N)" onClick={createEntry}>
+        <button
+          title={`Saisir un créneau passé${keyHint(keymap, "newEntry")}`}
+          onClick={createEntry}
+        >
           + Créneau
         </button>
         <div className="button-group" role="group" aria-label="Exporter">
@@ -350,7 +355,7 @@ export function TableView({ range, onRangeChange }: Props) {
           type="search"
           className="table-search"
           aria-label="Filtrer"
-          placeholder="Filtrer : activité, JIRA, description, note (Ctrl+F)"
+          placeholder={`Filtrer : activité, JIRA, description, note${keyHint(keymap, "search")}`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {

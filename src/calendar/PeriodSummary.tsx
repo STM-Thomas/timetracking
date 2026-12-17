@@ -35,7 +35,7 @@ export function PeriodSummary({
                 <div className="breakdown-row">
                   <span className="swatch" style={{ background: activityColor(activity) }} />
                   <span className="breakdown-name">
-                    <ActivityName activity={activity} />
+                    <ActivityName activity={activity} link />
                   </span>
                   <span className="breakdown-value">{formatDuration(ms)}</span>
                   <span className="breakdown-percent muted">{percent} %</span>
