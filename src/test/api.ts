@@ -22,7 +22,8 @@ function subscribable(name: string) {
 
 /** Déclenche un événement simulé (`trackingChanged`, `launcherOpened`…). */
 export function emit(
-  name: "trackingChanged" | "launcherOpened" | "recoveryPending" | "windowBlur",
+  name:
+    "trackingChanged" | "launcherOpened" | "recoveryPending" | "windowBlur" | "preferencesChanged",
 ) {
   listeners.get(name)?.forEach((cb) => cb());
 }
@@ -60,6 +61,24 @@ export function mockApi() {
   m.getRecovery.mockResolvedValue(null);
   m.resolveRecovery.mockResolvedValue(undefined);
   m.getShortcuts.mockResolvedValue([]);
+  m.setShortcut.mockResolvedValue([]);
+  m.resetShortcuts.mockResolvedValue([]);
+  m.suspendShortcuts.mockResolvedValue(undefined);
+  m.resumeShortcuts.mockResolvedValue([]);
+  m.getPreferences.mockResolvedValue({ jiraBaseUrl: null, appKeys: {} });
+  m.setJiraBaseUrl.mockImplementation((url) =>
+    Promise.resolve({ jiraBaseUrl: url.trim().replace(/\/$/, "") || null, appKeys: {} }),
+  );
+  m.setAppKeys.mockImplementation((keys) => Promise.resolve({ jiraBaseUrl: null, appKeys: keys }));
+  m.openJira.mockResolvedValue(undefined);
+  m.getCatalog.mockResolvedValue([]);
+  m.updateActivity.mockImplementation((id, patch) =>
+    Promise.resolve(activity({ id, name: patch.name, color: patch.color })),
+  );
+  m.setArchived.mockImplementation((id, archived) => Promise.resolve(activity({ id, archived })));
+  m.deleteActivity.mockResolvedValue(undefined);
+  m.mergeActivities.mockImplementation((targetId) => Promise.resolve(activity({ id: targetId })));
+  m.reorderFavorites.mockResolvedValue([]);
   m.getAutostart.mockResolvedValue(false);
   m.setAutostart.mockImplementation((enabled) => Promise.resolve(enabled));
   m.openLauncher.mockResolvedValue(undefined);
@@ -68,6 +87,7 @@ export function mockApi() {
   m.onTrackingChanged.mockImplementation(subscribable("trackingChanged"));
   m.onLauncherOpened.mockImplementation(subscribable("launcherOpened"));
   m.onRecoveryPending.mockImplementation(subscribable("recoveryPending"));
+  m.onPreferencesChanged.mockImplementation(subscribable("preferencesChanged"));
   m.onWindowBlur.mockImplementation(subscribable("windowBlur"));
   return m;
 }

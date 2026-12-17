@@ -74,8 +74,35 @@ export interface LauncherSuggestions {
 export interface ShortcutStatus {
   action: string;
   label: string;
+  /** `null` : raccourci désactivé. */
   accelerator: string | null;
+  defaultAccelerator: string;
+  /** Refusé par Windows (déjà pris par une autre application…). */
   error: string | null;
+  /** Fonctionne, mais gêne la frappe (AltGr sur AZERTY). */
+  warning: string | null;
+}
+
+/** Activité du catalogue, avec le temps qui lui a été consacré. */
+export interface CatalogItem {
+  activity: Activity;
+  totalSeconds: number;
+  entryCount: number;
+}
+
+export interface ActivityPatch {
+  name: string;
+  description: string | null;
+  /** `series-1` à `series-8`, `#rrggbb`, ou `null` (automatique). */
+  color: string | null;
+}
+
+/** Raccourcis internes personnalisés : action → touche (`null` : désactivé). */
+export type AppKeyOverrides = Record<string, string | null>;
+
+export interface Preferences {
+  jiraBaseUrl: string | null;
+  appKeys: AppKeyOverrides;
 }
 
 export interface AppInfo {
@@ -148,6 +175,50 @@ export const resolveRecovery = (choice: RecoveryChoice) =>
 
 export const getShortcuts = () => invoke<ShortcutStatus[]>("get_shortcuts");
 
+/**
+ * Attribue une combinaison à un raccourci global (`null` le désactive) et
+ * rétablit les raccourcis suspendus. Échoue si la combinaison est déjà
+ * utilisée, par une autre action ou par une autre application.
+ */
+export const setShortcut = (action: string, accelerator: string | null) =>
+  invoke<ShortcutStatus[]>("set_shortcut", { action, accelerator });
+
+export const resetShortcuts = () => invoke<ShortcutStatus[]>("reset_shortcuts");
+
+/** Suspend les raccourcis globaux pendant la saisie d'une combinaison. */
+export const suspendShortcuts = () => invoke<void>("suspend_shortcuts");
+
+export const resumeShortcuts = () => invoke<ShortcutStatus[]>("resume_shortcuts");
+
+export const getPreferences = () => invoke<Preferences>("get_preferences");
+
+export const setJiraBaseUrl = (url: string) => invoke<Preferences>("set_jira_base_url", { url });
+
+export const setAppKeys = (keys: AppKeyOverrides) => invoke<Preferences>("set_app_keys", { keys });
+
+/** Ouvre le ticket dans le navigateur (adresse JIRA des réglages). */
+export const openJira = (key: string) => invoke<void>("open_jira", { key });
+
+export const getCatalog = () => invoke<CatalogItem[]>("catalog");
+
+export const updateActivity = (activityId: number, patch: ActivityPatch) =>
+  invoke<Activity>("update_activity", { activityId, patch });
+
+export const setArchived = (activityId: number, archived: boolean) =>
+  invoke<Activity>("set_archived", { activityId, archived });
+
+/** Supprime une activité sans aucun créneau. */
+export const deleteActivity = (activityId: number) =>
+  invoke<void>("delete_activity", { activityId });
+
+/** Rattache les créneaux des doublons à la cible, puis les supprime. */
+export const mergeActivities = (targetId: number, sourceIds: number[]) =>
+  invoke<Activity>("merge_activities", { targetId, sourceIds });
+
+/** Nouvelle liste des favoris, dans l'ordre. */
+export const reorderFavorites = (activityIds: number[]) =>
+  invoke<Activity[]>("reorder_favorites", { activityIds });
+
 export const getAutostart = () => invoke<boolean>("get_autostart");
 
 export const setAutostart = (enabled: boolean) => invoke<boolean>("set_autostart", { enabled });
@@ -163,6 +234,9 @@ export const onTrackingChanged = (cb: () => void) => listen("tracking-changed", 
 
 /** Le lanceur vient d'être affiché. */
 export const onLauncherOpened = (cb: () => void) => listen("launcher-opened", () => cb());
+
+/** Les préférences (adresse JIRA, touches) ont changé. */
+export const onPreferencesChanged = (cb: () => void) => listen("preferences-changed", () => cb());
 
 /** Une activité est restée en cours pendant une absence de l'application. */
 export const onRecoveryPending = (cb: () => void) => listen("recovery-pending", () => cb());

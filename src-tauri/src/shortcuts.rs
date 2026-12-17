@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
-use timetracking_core::shortcuts::ShortcutAction;
+use timetracking_core::shortcuts::{self as core_shortcuts, ShortcutAction};
 
 use crate::state::{AppState, ShortcutStatus, lock};
 use crate::tracking;
@@ -21,6 +21,22 @@ pub fn handle(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
     if let Some(action) = action {
         tracking::run_shortcut(app, action);
     }
+}
+
+/// Désactive temporairement tous les raccourcis globaux, le temps de saisir
+/// une nouvelle combinaison dans les réglages : sinon, taper une combinaison
+/// déjà attribuée déclencherait son action au lieu d'être capturée.
+/// [`register_all`] les rétablit.
+pub fn suspend(app: &AppHandle) {
+    if let Err(e) = app.global_shortcut().unregister_all() {
+        log::warn!("désenregistrement des raccourcis : {e}");
+    }
+    lock(&app.state::<AppState>().shortcut_actions).clear();
+}
+
+/// Vérifie qu'une combinaison est reconnue par le système de raccourcis.
+pub fn parse(accelerator: &str) -> Result<Shortcut, String> {
+    Shortcut::from_str(accelerator).map_err(|e| format!("combinaison invalide : {e}"))
 }
 
 /// (Ré)enregistre tous les raccourcis configurés. Un raccourci refusé (déjà
@@ -52,8 +68,8 @@ pub fn register_all(app: &AppHandle) {
             ShortcutAction::from_id(&binding.action),
         ) {
             (None, _) | (_, None) => None,
-            (Some(accelerator), Some(action)) => match Shortcut::from_str(accelerator) {
-                Err(e) => Some(format!("combinaison invalide : {e}")),
+            (Some(accelerator), Some(action)) => match parse(accelerator) {
+                Err(e) => Some(e),
                 Ok(shortcut) => match global.register(shortcut) {
                     Ok(()) => {
                         actions.insert(shortcut.id(), action);
@@ -72,11 +88,20 @@ pub fn register_all(app: &AppHandle) {
                 binding.label
             );
         }
+        let default_accelerator = ShortcutAction::from_id(&binding.action)
+            .map(|a| a.default_accelerator())
+            .unwrap_or_default();
+        let warning = binding
+            .accelerator
+            .as_deref()
+            .and_then(core_shortcuts::altgr_warning);
         statuses.push(ShortcutStatus {
             action: binding.action,
             label: binding.label,
             accelerator: binding.accelerator,
+            default_accelerator,
             error,
+            warning,
         });
     }
     *lock(&state.shortcut_actions) = actions;
@@ -87,6 +112,21 @@ pub fn register_all(app: &AppHandle) {
 mod tests {
     use super::*;
     use timetracking_core::shortcuts::{ShortcutOverrides, bindings};
+
+    #[test]
+    fn les_combinaisons_normalisees_sont_reconnues() {
+        for acc in [
+            "Ctrl+Shift+K",
+            "Alt+Super+Space",
+            "Ctrl+Alt+ArrowLeft",
+            "F13",
+            "Ctrl+Comma",
+        ] {
+            let normalized = core_shortcuts::normalize(acc).unwrap();
+            assert!(parse(&normalized).is_ok(), "{normalized} non reconnu");
+        }
+        assert!(parse("Ctrl+Truc").is_err());
+    }
 
     #[test]
     fn les_raccourcis_par_defaut_sont_reconnus() {

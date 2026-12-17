@@ -10,14 +10,23 @@ use crate::model::{Activity, EntryWithActivity, Recovery, TimeEntry};
 use crate::shortcuts::{self, ShortcutBinding, ShortcutOverrides};
 use crate::{db, jira, search, time};
 
+mod catalog;
 mod edit;
 
+pub use catalog::{ActivityPatch, CatalogItem};
 pub use edit::{Edited, EntryDraft, Undo};
 
 const ACTIVITY_COLUMNS: &str = "a.id, a.name, a.description, a.jira_key, a.favorite_rank, \
      a.color, a.archived, a.created_at, a.last_used_at";
 
 const SHORTCUTS_SETTING: &str = "shortcuts";
+const JIRA_URL_SETTING: &str = "jira_base_url";
+const APP_KEYS_SETTING: &str = "app_keys";
+
+/// Raccourcis internes à l'application personnalisés : identifiant d'action
+/// → touche (`None` pour désactiver). L'interface connaît les actions et
+/// leurs valeurs par défaut ; le cœur ne fait que conserver ce choix.
+pub type AppKeys = std::collections::BTreeMap<String, Option<String>>;
 
 fn activity_from_row(row: &Row<'_>, offset: usize) -> rusqlite::Result<Activity> {
     Ok(Activity {
@@ -448,7 +457,13 @@ impl Store {
         Ok(())
     }
 
-    fn shortcut_overrides(&self) -> Result<ShortcutOverrides> {
+    pub fn delete_setting(&self, key: &str) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM setting WHERE key = ?1", [key])?;
+        Ok(())
+    }
+
+    pub fn shortcut_overrides(&self) -> Result<ShortcutOverrides> {
         match self.setting(SHORTCUTS_SETTING)? {
             Some(json) => serde_json::from_str(&json)
                 .map_err(|_| Error::InvalidSetting(SHORTCUTS_SETTING.into())),
@@ -459,6 +474,68 @@ impl Store {
     /// Raccourcis globaux : valeurs par défaut et personnalisations.
     pub fn shortcut_bindings(&self) -> Result<Vec<ShortcutBinding>> {
         Ok(shortcuts::bindings(&self.shortcut_overrides()?))
+    }
+
+    pub fn set_shortcut_overrides(&self, overrides: &ShortcutOverrides) -> Result<()> {
+        if overrides.is_empty() {
+            return self.delete_setting(SHORTCUTS_SETTING);
+        }
+        let json = serde_json::to_string(overrides)
+            .map_err(|_| Error::InvalidSetting(SHORTCUTS_SETTING.into()))?;
+        self.set_setting(SHORTCUTS_SETTING, &json)
+    }
+
+    /// Attribue une combinaison à un raccourci global (`None` pour le
+    /// désactiver), après avoir vérifié qu'aucune autre action ne l'utilise.
+    pub fn set_shortcut(&self, action: &str, accelerator: Option<&str>) -> Result<()> {
+        let overrides = shortcuts::with_override(&self.shortcut_overrides()?, action, accelerator)?;
+        self.set_shortcut_overrides(&overrides)
+    }
+
+    /// Adresse du serveur JIRA, pour faire des références des liens.
+    pub fn jira_base_url(&self) -> Result<Option<String>> {
+        self.setting(JIRA_URL_SETTING)
+    }
+
+    /// Enregistre l'adresse JIRA (une saisie vide la supprime) et la renvoie
+    /// nettoyée.
+    pub fn set_jira_base_url(&self, input: &str) -> Result<Option<String>> {
+        let url = jira::normalize_base_url(input)?;
+        match &url {
+            Some(url) => self.set_setting(JIRA_URL_SETTING, url)?,
+            None => self.delete_setting(JIRA_URL_SETTING)?,
+        }
+        Ok(url)
+    }
+
+    /// Adresse du ticket `key` sur le serveur JIRA configuré.
+    pub fn jira_url(&self, key: &str) -> Result<String> {
+        let base = self.jira_base_url()?.ok_or(Error::JiraNotConfigured)?;
+        jira::browse_url(&base, key)
+    }
+
+    pub fn app_keys(&self) -> Result<AppKeys> {
+        match self.setting(APP_KEYS_SETTING)? {
+            Some(json) => serde_json::from_str(&json)
+                .map_err(|_| Error::InvalidSetting(APP_KEYS_SETTING.into())),
+            None => Ok(AppKeys::new()),
+        }
+    }
+
+    pub fn set_app_keys(&self, keys: &AppKeys) -> Result<()> {
+        let reasonable = |text: &str| !text.trim().is_empty() && text.len() <= 40;
+        if !keys
+            .iter()
+            .all(|(action, key)| reasonable(action) && key.as_deref().is_none_or(reasonable))
+        {
+            return Err(Error::InvalidSetting(APP_KEYS_SETTING.into()));
+        }
+        if keys.is_empty() {
+            return self.delete_setting(APP_KEYS_SETTING);
+        }
+        let json = serde_json::to_string(keys)
+            .map_err(|_| Error::InvalidSetting(APP_KEYS_SETTING.into()))?;
+        self.set_setting(APP_KEYS_SETTING, &json)
     }
 }
 
@@ -774,6 +851,80 @@ mod tests {
             s.shortcut_bindings(),
             Err(Error::InvalidSetting(_))
         ));
+    }
+
+    #[test]
+    fn personnaliser_les_raccourcis() {
+        let s = store();
+        s.set_shortcut("stop", Some("ctrl+shift+x")).unwrap();
+        s.set_shortcut("showMain", None).unwrap();
+        let get = |id: &str| {
+            s.shortcut_bindings()
+                .unwrap()
+                .into_iter()
+                .find(|b| b.action == id)
+                .unwrap()
+                .accelerator
+        };
+        assert_eq!(get("stop").as_deref(), Some("Ctrl+Shift+X"));
+        assert_eq!(get("showMain"), None);
+        assert!(matches!(
+            s.set_shortcut("resumeLast", Some("Ctrl+Shift+X")),
+            Err(Error::ShortcutConflict { .. })
+        ));
+        assert_eq!(get("resumeLast").as_deref(), Some("Ctrl+Alt+R"));
+
+        s.set_shortcut_overrides(&ShortcutOverrides::new()).unwrap();
+        assert_eq!(s.setting(SHORTCUTS_SETTING).unwrap(), None);
+        assert_eq!(get("stop").as_deref(), Some("Ctrl+Alt+S"));
+    }
+
+    #[test]
+    fn adresse_jira() {
+        let s = store();
+        assert!(matches!(
+            s.jira_url("IVLIS-1"),
+            Err(Error::JiraNotConfigured)
+        ));
+        assert_eq!(
+            s.set_jira_base_url(" https://jira.x.fr/ ")
+                .unwrap()
+                .as_deref(),
+            Some("https://jira.x.fr")
+        );
+        assert_eq!(
+            s.jira_url("IVLIS-1").unwrap(),
+            "https://jira.x.fr/browse/IVLIS-1"
+        );
+        assert!(matches!(
+            s.set_jira_base_url("jira.x.fr"),
+            Err(Error::InvalidJiraUrl)
+        ));
+        assert_eq!(
+            s.jira_base_url().unwrap().as_deref(),
+            Some("https://jira.x.fr")
+        );
+        assert_eq!(s.set_jira_base_url("").unwrap(), None);
+        assert_eq!(s.jira_base_url().unwrap(), None);
+    }
+
+    #[test]
+    fn touches_de_l_application() {
+        let s = store();
+        assert!(s.app_keys().unwrap().is_empty());
+        let mut keys = AppKeys::new();
+        keys.insert("undo".into(), Some("Ctrl+Y".into()));
+        keys.insert("today".into(), None);
+        s.set_app_keys(&keys).unwrap();
+        assert_eq!(s.app_keys().unwrap(), keys);
+
+        keys.insert("x".into(), Some(" ".into()));
+        assert!(matches!(
+            s.set_app_keys(&keys),
+            Err(Error::InvalidSetting(_))
+        ));
+        s.set_app_keys(&AppKeys::new()).unwrap();
+        assert_eq!(s.setting(APP_KEYS_SETTING).unwrap(), None);
     }
 
     #[test]

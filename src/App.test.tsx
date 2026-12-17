@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { mockApi } from "./test/api";
+import { emit, mockApi } from "./test/api";
 
 vi.mock("./api");
 
@@ -32,6 +32,25 @@ describe("App", () => {
       "true",
     );
     expect(await screen.findByRole("button", { name: "Jour", pressed: true })).toBeInTheDocument();
+  });
+
+  it("ouvre le catalogue avec C, et suit les touches personnalisées", async () => {
+    const api = mockApi();
+    render(<App windowLabel="main" />);
+    await screen.findByText("Aucune activité en cours");
+    fireEvent.keyDown(window, { key: "c" });
+    expect(await screen.findByRole("region", { name: "Activités" })).toBeInTheDocument();
+
+    // Le tableau passe sur G : T ne fait plus rien.
+    api.getPreferences.mockResolvedValue({ jiraBaseUrl: null, appKeys: { tableTab: "G" } });
+    act(() => emit("preferencesChanged"));
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Tableau" })).toHaveAttribute("title", "Tableau (G)"),
+    );
+    fireEvent.keyDown(window, { key: "t" });
+    expect(screen.getByRole("tab", { name: "Activités" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(window, { key: "g" });
+    expect(screen.getByRole("tab", { name: "Tableau" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("affiche le lanceur dans sa fenêtre", async () => {

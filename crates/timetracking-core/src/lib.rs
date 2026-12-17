@@ -20,4 +20,4 @@ mod time;
 
 pub use error::{Error, Result};
 pub use model::{Activity, EntryWithActivity, Recovery, TimeEntry};
-pub use store::{Edited, EntryDraft, Store, Undo};
+pub use store::{ActivityPatch, AppKeys, CatalogItem, Edited, EntryDraft, Store, Undo};

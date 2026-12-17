@@ -16,9 +16,13 @@ pub struct ShortcutStatus {
     pub action: String,
     pub label: String,
     pub accelerator: Option<String>,
+    pub default_accelerator: String,
     /// Message si le raccourci n'a pas pu être enregistré (déjà pris par une
     /// autre application, combinaison invalide…).
     pub error: Option<String>,
+    /// Remarque sur une combinaison qui fonctionne mais gêne la frappe
+    /// (`Ctrl+Alt+chiffre` = `AltGr` sur AZERTY).
+    pub warning: Option<String>,
 }
 
 pub struct AppState {

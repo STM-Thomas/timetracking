@@ -68,7 +68,7 @@ export function CurrentBar() {
               En cours depuis {formatTime(current.entry.startedAt)}
             </div>
             <div className="current-name">
-              <ActivityName activity={current.activity} />
+              <ActivityName activity={current.activity} link />
             </div>
             <NoteField key={current.entry.id} entry={current.entry} />
           </div>

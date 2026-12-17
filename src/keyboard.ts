@@ -10,7 +10,3 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
 /** Un dialogue est-il ouvert ? Les raccourcis de la vue sont alors inactifs. */
 export const dialogOpen = () => document.querySelector("[role='dialog']") !== null;
-
-/** Ctrl+Z (ou Cmd+Z), sans autre modificateur. */
-export const isUndoKey = (e: KeyboardEvent) =>
-  (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z";

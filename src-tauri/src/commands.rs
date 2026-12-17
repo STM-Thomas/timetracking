@@ -4,12 +4,17 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
-use timetracking_core::{Activity, Edited, EntryDraft, EntryWithActivity, Error, Recovery, Store};
+use tauri_plugin_opener::OpenerExt;
+use timetracking_core::shortcuts::normalize;
+use timetracking_core::{
+    Activity, ActivityPatch, AppKeys, CatalogItem, Edited, EntryDraft, EntryWithActivity, Error,
+    Recovery, Store,
+};
 
 use crate::state::{AppState, ShortcutStatus, UndoItem, lock};
-use crate::{tracking, windows};
+use crate::{shortcuts, tracking, windows};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -255,6 +260,93 @@ pub fn set_favorite(
     Ok(activity)
 }
 
+// -------------------------------------------------------------- catalogue
+
+#[tauri::command]
+pub fn catalog(state: State<'_, AppState>) -> CmdResult<Vec<CatalogItem>> {
+    state.store().catalog(Utc::now()).map_err(err)
+}
+
+#[tauri::command]
+pub fn update_activity(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    activity_id: i64,
+    patch: ActivityPatch,
+) -> CmdResult<Activity> {
+    let activity = state
+        .store()
+        .update_activity(activity_id, &patch)
+        .map_err(err)?;
+    tracking::notify_changed(&app);
+    Ok(activity)
+}
+
+#[tauri::command]
+pub fn set_archived(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    activity_id: i64,
+    archived: bool,
+) -> CmdResult<Activity> {
+    let activity = state
+        .store()
+        .set_archived(activity_id, archived)
+        .map_err(err)?;
+    tracking::notify_changed(&app);
+    Ok(activity)
+}
+
+#[tauri::command]
+pub fn delete_activity(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    activity_id: i64,
+) -> CmdResult<()> {
+    state.store().delete_activity(activity_id).map_err(err)?;
+    tracking::notify_changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn merge_activities(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    target_id: i64,
+    source_ids: Vec<i64>,
+) -> CmdResult<Activity> {
+    let activity = state
+        .store()
+        .merge_activities(target_id, &source_ids)
+        .map_err(err)?;
+    // Les modifications annulables désignent peut-être les activités supprimées.
+    state.clear_undo();
+    tracking::notify_changed(&app);
+    Ok(activity)
+}
+
+#[tauri::command]
+pub fn reorder_favorites(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    activity_ids: Vec<i64>,
+) -> CmdResult<Vec<Activity>> {
+    let favorites = state
+        .store()
+        .reorder_favorites(&activity_ids)
+        .map_err(err)?;
+    tracking::notify_changed(&app);
+    Ok(favorites)
+}
+
+/// Ouvre le ticket JIRA dans le navigateur par défaut. L'adresse est
+/// construite ici, à partir du réglage et d'une référence vérifiée.
+#[tauri::command]
+pub fn open_jira(app: AppHandle, state: State<'_, AppState>, key: String) -> CmdResult<()> {
+    let url = state.store().jira_url(&key).map_err(err)?;
+    app.opener().open_url(&url, None::<&str>).map_err(err)
+}
+
 // ---------------------------------------------------------------- reprise
 
 /// Activité restée en cours pendant que l'application ne tournait pas.
@@ -295,9 +387,138 @@ pub fn resolve_recovery(
 
 // -------------------------------------------------------------- réglages
 
+/// Événement envoyé aux fenêtres quand les préférences changent.
+pub const PREFERENCES_EVENT: &str = "preferences-changed";
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preferences {
+    jira_base_url: Option<String>,
+    app_keys: AppKeys,
+}
+
+fn preferences(store: &Store) -> CmdResult<Preferences> {
+    Ok(Preferences {
+        jira_base_url: store.jira_base_url().map_err(err)?,
+        app_keys: store.app_keys().map_err(err)?,
+    })
+}
+
+fn preferences_changed(app: &AppHandle, store: &Store) -> CmdResult<Preferences> {
+    let prefs = preferences(store)?;
+    let _ = app.emit(PREFERENCES_EVENT, ());
+    Ok(prefs)
+}
+
+#[tauri::command]
+pub fn get_preferences(state: State<'_, AppState>) -> CmdResult<Preferences> {
+    preferences(&state.store())
+}
+
+#[tauri::command]
+pub fn set_jira_base_url(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    url: String,
+) -> CmdResult<Preferences> {
+    let store = state.store();
+    store.set_jira_base_url(&url).map_err(err)?;
+    preferences_changed(&app, &store)
+}
+
+#[tauri::command]
+pub fn set_app_keys(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    keys: AppKeys,
+) -> CmdResult<Preferences> {
+    let store = state.store();
+    store.set_app_keys(&keys).map_err(err)?;
+    preferences_changed(&app, &store)
+}
+
 #[tauri::command]
 pub fn get_shortcuts(state: State<'_, AppState>) -> Vec<ShortcutStatus> {
     lock(&state.shortcut_statuses).clone()
+}
+
+/// Attribue une combinaison à un raccourci global (`None` le désactive).
+/// Si Windows la refuse (déjà prise par une autre application), l'ancienne
+/// combinaison est rétablie et l'erreur renvoyée, pour en choisir une autre.
+/// Rétablit dans tous les cas les raccourcis suspendus pendant la saisie.
+#[tauri::command]
+pub fn set_shortcut(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    action: String,
+    accelerator: Option<String>,
+) -> CmdResult<Vec<ShortcutStatus>> {
+    let result = apply_shortcut(&app, &state, &action, accelerator.as_deref());
+    if result.is_err() {
+        shortcuts::register_all(&app);
+    }
+    result
+}
+
+fn apply_shortcut(
+    app: &AppHandle,
+    state: &AppState,
+    action: &str,
+    accelerator: Option<&str>,
+) -> CmdResult<Vec<ShortcutStatus>> {
+    if let Some(accelerator) = accelerator {
+        shortcuts::parse(&normalize(accelerator).map_err(err)?)?;
+    }
+    let previous = {
+        let store = state.store();
+        let previous = store.shortcut_overrides().map_err(err)?;
+        store.set_shortcut(action, accelerator).map_err(err)?;
+        previous
+    };
+    shortcuts::register_all(app);
+    let statuses = lock(&state.shortcut_statuses).clone();
+    let refused = statuses
+        .iter()
+        .find(|s| s.action == action)
+        .and_then(|s| Some((s.accelerator.clone()?, s.error.clone()?)));
+    if let Some((accelerator, error)) = refused {
+        state
+            .store()
+            .set_shortcut_overrides(&previous)
+            .map_err(err)?;
+        shortcuts::register_all(app);
+        return Err(format!(
+            "{accelerator} n'a pas pu être enregistré : {error}. Choisissez une autre combinaison."
+        ));
+    }
+    Ok(statuses)
+}
+
+/// Rétablit toutes les combinaisons par défaut.
+#[tauri::command]
+pub fn reset_shortcuts(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> CmdResult<Vec<ShortcutStatus>> {
+    state
+        .store()
+        .set_shortcut_overrides(&Default::default())
+        .map_err(err)?;
+    shortcuts::register_all(&app);
+    Ok(lock(&state.shortcut_statuses).clone())
+}
+
+/// Suspend les raccourcis globaux pendant la saisie d'une combinaison.
+#[tauri::command]
+pub fn suspend_shortcuts(app: AppHandle) {
+    shortcuts::suspend(&app);
+}
+
+/// Rétablit les raccourcis globaux (saisie annulée).
+#[tauri::command]
+pub fn resume_shortcuts(app: AppHandle) -> Vec<ShortcutStatus> {
+    shortcuts::register_all(&app);
+    lock(&app.state::<AppState>().shortcut_statuses).clone()
 }
 
 #[tauri::command]

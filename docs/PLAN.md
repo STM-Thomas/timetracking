@@ -144,7 +144,7 @@ CREATE TABLE heartbeat (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL)
 **Règles métier**
 
 - **Démarrer** (C3) : en une seule transaction, on ferme la saisie en cours (`ended_at = now`), on crée la nouvelle et on met à jour `last_used_at`.
-- **Référence JIRA** (C2) : détectée avec la regex `\b[A-Z][A-Z0-9]+-\d+\b`. Elle s'affiche comme un badge cliquable si une URL JIRA est configurée (`https://<jira>/browse/IVLIS-123`).
+- **Référence JIRA** (C2) : détectée avec la regex `\b[A-Z][A-Z0-9]+-\d+\b`. Elle s'affiche comme un lien si une URL JIRA est configurée (`https://<jira>/browse/IVLIS-123`) : réglage « JIRA » (lot 5), ouvert dans le navigateur par défaut.
 - **Dates** : stockées en UTC et affichées en heure locale. Le passage heure d'été/heure d'hiver est donc géré naturellement.
 - **Créneau à cheval sur minuit** : un seul enregistrement en base, découpé seulement à l'affichage et dans les totaux journaliers.
 - **Chevauchements** : interdits lors d'une modification (message d'erreur avec proposition d'ajuster le créneau voisin).
@@ -195,6 +195,7 @@ CREATE TABLE heartbeat (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL)
 
 - Liste de toutes les activités avec : temps total, dernière utilisation, favori ★, couleur, archivage.
 - Renommage, fusion de doublons, tri des favoris (l'ordre détermine les raccourcis 1 à 9).
+- Réalisé au lot 5 : onglet « Activités ». La couleur est soit automatique, soit l'une des huit teintes de la palette (enregistrée sous la forme `series-N` pour suivre le thème clair ou sombre), soit une couleur libre `#rrggbb`. Une activité sans aucun créneau peut être supprimée. La fusion rattache les créneaux à l'activité conservée, qui reprend au besoin la description, la couleur et la place dans les favoris du doublon. Elle est définitive et vide l'historique d'annulation. Archiver retire des favoris.
 
 ### 5.5 Raccourcis clavier (C6)
 
@@ -213,6 +214,14 @@ Valeurs par défaut proposées, toutes modifiables dans les Paramètres (capture
 Raccourcis **internes à l'application** (également personnalisables) : `J` vue Jour, `S` vue Semaine, `A` aujourd'hui, `N` nouveau créneau, `T` tableau, `←`/`→` période précédente ou suivante, `Ctrl+F` recherche, `Suppr` supprimer le créneau sélectionné, `Ctrl+Z` annuler.
 
 Si un raccourci global est déjà pris par une autre application, l'enregistrement échoue : un message s'affiche et propose d'en choisir un autre.
+
+Réalisé au lot 5 :
+
+- pendant la saisie d'une combinaison, les raccourcis globaux sont suspendus, pour qu'une combinaison déjà attribuée soit capturée au lieu de déclencher son action ;
+- une combinaison globale doit comporter Ctrl, Alt ou Win, sauf pour les touches de fonction ;
+- les lettres sont prises selon la disposition du clavier (A reste A en AZERTY), les autres touches selon leur position ;
+- `Ctrl+Alt+chiffre` (et `E`, `=`, `)`) est accepté avec un avertissement (AltGr en AZERTY) ;
+- les touches internes s'appliquent hors des champs de saisie. `Entrée`, `Échap`, `Tab` et `↑` `↓` restent réservées. Le catalogue a sa touche, `C`.
 
 ### 5.6 Démarrage avec Windows (C5)
 
@@ -239,7 +248,7 @@ Le découpage permet d'avoir un outil **utilisable au quotidien dès la fin du l
 | **2. Vues calendrier** ✅ | Jour, Semaine et navigation dans l'historique, couleurs, totaux par jour et par période, ventilation par activité, créneau en cours en temps réel, découpage à minuit | Consultation complète | 3 j |
 | **3. Modification** ✅ | Fenêtre d'édition, glisser-déposer et redimensionnement, création manuelle, scission, suppression, contrôle des chevauchements, annulation | Correction des oublis directement dans le calendrier | 3 j |
 | **4. Tableau et export** ✅ | Vue tableau filtrable et regroupable, sous-totaux, modification, export CSV et Excel | Récapitulatifs pour les rapports et imputations | 2 j |
-| **5. Personnalisation** | Écran Paramètres : raccourcis personnalisables (capture + conflits), raccourcis internes, catalogue des activités (favoris, ordre, couleurs, archivage, fusion), URL JIRA | Outil adapté à chacun | 2–3 j |
+| **5. Personnalisation** ✅ | Écran Paramètres : raccourcis personnalisables (capture + conflits), raccourcis internes, catalogue des activités (favoris, ordre, couleurs, archivage, fusion), URL JIRA | Outil adapté à chacun | 2–3 j |
 | **6. Finitions** | Détection du verrouillage et de l'inactivité, sauvegardes automatiques, thème clair/sombre, notifications, page « À propos », documentation utilisateur | Version 1.0 | 2–3 j |
 
 **Total estimé : environ 17 à 20 jours de développement** pour une version 1.0 complète. Le lot 1 seul (environ 1 semaine) suffit déjà à remplacer un tableur.
