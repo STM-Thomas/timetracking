@@ -38,6 +38,7 @@ function entry(
       startedAt: start.toISOString(),
       endedAt: end?.toISOString() ?? null,
       note,
+      ticket: null,
     },
     activity: act,
   };

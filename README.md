@@ -23,6 +23,7 @@ En bref :
 - démarrer une activité **arrête automatiquement** celle en cours. Une référence JIRA (`IVLIS-123`) dans le nom est reconnue et peut devenir un lien vers le ticket ;
 - la fenêtre principale propose un **calendrier** (jour, semaine, historique, totaux et répartition par activité) où l'on corrige les créneaux à la souris, un **tableau** filtrable et regroupable exportable en CSV ou Excel, et le **catalogue** des activités (favoris, couleurs, archivage, fusion) ;
 - au retour devant le PC (session verrouillée ou inactivité), TimeTracking propose de **retirer le temps d'absence**. Après un arrêt du PC, il propose d'arrêter l'activité restée en cours ;
+- l'onglet **JIRA** envoie les temps dans JIRA Cloud (un worklog par créneau, la note en commentaire), après validation, et met à jour ou retire les worklogs des créneaux modifiés ou supprimés depuis. Une activité sans référence dans son nom peut être associée à un ticket, en entier ou pour un seul créneau ;
 - les données sont **sauvegardées chaque jour** et se restaurent depuis les Réglages ;
 - les **Réglages** permettent aussi de changer les raccourcis, le thème (clair, sombre ou comme Windows), les notifications et le démarrage avec Windows.
 

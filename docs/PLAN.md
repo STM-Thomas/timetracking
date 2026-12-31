@@ -244,6 +244,25 @@ Réalisé au lot 6 :
 - Page **À propos** dans les Réglages (version, dossiers des données et des journaux, composants) et **guide d'utilisation** : [docs/GUIDE.md](GUIDE.md).
 - Version **1.0.0**.
 
+### 5.8 Envoi des temps vers JIRA (lots 7 et 8)
+
+Décidé le 31/12/2026 (voir Q8 à Q11) :
+
+- **JIRA Cloud** (`https://<site>.atlassian.net`), API REST v3. Authentification par **adresse e-mail + jeton d'API** Atlassian. Le jeton est rangé dans le **Gestionnaire d'identification Windows**, jamais dans la base : il ne se retrouve ni dans les sauvegardes ni dans les exports.
+- **Un worklog par créneau** terminé : début exact, durée exacte en secondes, **note du créneau en commentaire**. Le créneau en cours et ceux de moins d'une minute ne sont pas envoyés.
+- **Ticket d'un créneau** : celui associé au créneau, sinon celui associé à l'activité, sinon la référence détectée dans le nom de l'activité. Une activité sans ticket (« Support client V2 ») reste **hors JIRA par défaut** ; on peut l'associer à un ticket (ex. `IVLIS-456`) **pour toute l'activité** ou **pour un seul créneau**.
+- **Jamais d'envoi automatique** : un onglet « JIRA » récapitule les créneaux d'une période avec leur état (à envoyer, envoyé, modifié depuis l'envoi, supprimé depuis l'envoi, sans ticket, trop court) ; on coche, on envoie. Un créneau modifié après l'envoi met à jour son worklog (supprimé puis recréé s'il change de ticket) ; un créneau supprimé propose la suppression du worklog.
+- La base garde, pour chaque envoi, l'identifiant du worklog et une copie de ce qui a été envoyé (ticket, début, durée, commentaire) : c'est ce qui permet de savoir ce qui a changé depuis, y compris après une annulation (Ctrl+Z) ou une restauration de sauvegarde.
+- **Rappels** (lot 8), au choix : début de journée, fin de journée, début de semaine, fin de semaine, pour les créneaux pas encore envoyés.
+
+Réalisé au lot 7 :
+
+- **Schéma v2** : colonnes `activity.ticket` et `time_entry.ticket` (tickets associés à la main), table `jira_worklog` (identifiant du worklog et copie de ce qui a été envoyé). Un déclencheur SQLite rend orphelin le worklog d'un créneau supprimé, quelle que soit la façon dont il disparaît ; l'annulation (Ctrl+Z) le lui rend.
+- **Cœur** (`store/worklog.rs`) : état de chaque créneau et action à mener (créer, mettre à jour, déplacer vers un autre ticket, supprimer), calculés sans réseau et testés ; corps des requêtes au format de l'API v3 (commentaire en ADF) et messages d'erreur lisibles (`jira.rs`).
+- **Application** : client HTTP `reqwest` avec le TLS et le proxy du système, authentification e-mail + jeton (Basic), un seul nouvel essai après une limite de débit (429), `notifyUsers=false` et `adjustEstimate=auto`. Les envois sont faits un par un ; chaque créneau est relu juste avant son envoi. Le jeton est dans le Gestionnaire d'identification Windows (crate `keyring`) ; hors Windows, dans un fichier du dossier des données, pour les essais.
+- **Interface** : onglet « JIRA » (période, état et action de chaque ligne, cases à cocher, avancement, échecs sous chaque ligne), dialogue « Associer un ticket » (créneau ou activité), champs « Ticket JIRA » dans les fenêtres d'édition d'un créneau et d'une activité, section « Envoi des temps » dans les Réglages (e-mail, jeton, test de connexion).
+- Version **1.1.0**.
+
 ---
 
 ## 6. Plan de réalisation
@@ -259,12 +278,13 @@ Le découpage permet d'avoir un outil **utilisable au quotidien dès la fin du l
 | **4. Tableau et export** ✅ | Vue tableau filtrable et regroupable, sous-totaux, modification, export CSV et Excel | Récapitulatifs pour les rapports et imputations | 2 j |
 | **5. Personnalisation** ✅ | Écran Paramètres : raccourcis personnalisables (capture + conflits), raccourcis internes, catalogue des activités (favoris, ordre, couleurs, archivage, fusion), URL JIRA | Outil adapté à chacun | 2–3 j |
 | **6. Finitions** ✅ | Détection du verrouillage et de l'inactivité, sauvegardes automatiques, thème clair/sombre, notifications, page « À propos », documentation utilisateur | Version 1.0 | 2–3 j |
+| **7. Envoi vers JIRA** ✅ | Connexion à JIRA Cloud (e-mail + jeton dans le coffre Windows, test), tickets associés à une activité ou à un créneau, onglet récapitulatif, envoi, mise à jour et suppression des worklogs (§5.8) | Les temps arrivent dans JIRA sans ressaisie | 3–4 j |
+| **8. Rappels d'envoi** | Rappels au choix (début ou fin de journée, début ou fin de semaine) des créneaux non envoyés | Plus d'oubli d'imputation | 1 j |
 
 **Total estimé : environ 17 à 20 jours de développement** pour une version 1.0 complète. Le lot 1 seul (environ 1 semaine) suffit déjà à remplacer un tableur.
 
 ### Évolutions possibles (après la 1.0)
 
-- Envoi des temps vers **JIRA (worklogs)** via l'API REST, avec un récapitulatif à valider en fin de journée ou de semaine.
 - Objectif d'heures quotidien ou hebdomadaire avec jauge.
 - Synchronisation entre plusieurs postes (dossier OneDrive ou serveur).
 - Graphiques (répartition par projet JIRA, par semaine).
@@ -320,3 +340,7 @@ Le lot 2 (calendrier) demande environ 2 à 3 jours de plus si le contrôle est d
 | Q5 | Arrondis | **Aucun arrondi** : les durées sont affichées et exportées à la minute près |
 | Q6 | Pauses | **Pas d'activité « Pause » spéciale** : une pause est simplement une absence d'activité en cours |
 | Q7 | Multi-postes | Non tranché. Hypothèse retenue : **un seul PC**, données locales |
+| Q8 | Envoi des worklogs (31/12/2026) | Oui, vers **JIRA Cloud** (lots 7 et 8, §5.8) : cette décision complète Q4 |
+| Q9 | Granularité | **Un worklog par créneau** |
+| Q10 | Activités sans ticket | **Hors JIRA par défaut** ; association manuelle à un ticket, pour l'activité entière ou pour un seul créneau, au choix |
+| Q11 | Rappels | Au choix : **fin de journée**, **fin de semaine**, **début de journée**, **début de semaine** |

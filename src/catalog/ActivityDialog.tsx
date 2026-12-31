@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { ensureActivity, updateActivity, type Activity } from "../api";
 import { cssColor, PALETTE } from "../calendar/colors";
+import { invalidTicket, parseTicket } from "../jira/tickets";
 import { sameName } from "../names";
 import { detectJiraKey } from "./catalog";
 
@@ -19,6 +20,8 @@ const CUSTOM_DEFAULT = "#4f7cff";
 export function ActivityDialog({ activity, existing, onClose, onSaved }: Props) {
   const [name, setName] = useState(activity?.name ?? "");
   const [description, setDescription] = useState(activity?.description ?? "");
+  const [ticket, setTicket] = useState(activity?.ticket ?? "");
+  const ids = useId();
   const [color, setColor] = useState<string | null>(activity?.color ?? null);
   const [custom, setCustom] = useState(
     activity?.color?.startsWith("#") ? activity.color : CUSTOM_DEFAULT,
@@ -37,6 +40,11 @@ export function ActivityDialog({ activity, existing, onClose, onSaved }: Props) 
       setError("Le nom est obligatoire.");
       return;
     }
+    const parsedTicket = parseTicket(ticket);
+    if (parsedTicket === undefined) {
+      setError(invalidTicket(ticket));
+      return;
+    }
     if (duplicate) {
       setError(
         `Une activité nommée « ${duplicate.name} » existe déjà. Pour regrouper deux activités, utilisez « Fusionner… ».`,
@@ -51,6 +59,7 @@ export function ActivityDialog({ activity, existing, onClose, onSaved }: Props) 
         name,
         description: description.trim() || null,
         color,
+        ticket: parsedTicket,
       });
       onSaved(activity ? `« ${saved.name} » modifiée` : `« ${saved.name} » créée`);
     } catch (err) {
@@ -110,6 +119,24 @@ export function ActivityDialog({ activity, existing, onClose, onSaved }: Props) 
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
+          <div className="field ticket-field">
+            <label className="field-label" htmlFor={`${ids}-ticket`}>
+              Ticket JIRA pour l'envoi des temps
+            </label>
+            <input
+              id={`${ids}-ticket`}
+              aria-describedby={`${ids}-ticket-hint`}
+              value={ticket}
+              spellCheck={false}
+              placeholder={jiraKey ?? "aucun"}
+              onChange={(e) => setTicket(e.target.value)}
+            />
+            <span className="field-hint" id={`${ids}-ticket-hint`}>
+              {jiraKey
+                ? `Vide : les créneaux sont envoyés sur ${jiraKey}, la référence du nom.`
+                : "Pour envoyer à JIRA le temps d'une activité sans référence dans son nom (ex. IVLIS-456). Vide : hors JIRA."}
+            </span>
+          </div>
           <div className="field">
             <span className="field-label" id="color-label">
               Couleur

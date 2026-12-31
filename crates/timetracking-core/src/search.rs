@@ -119,6 +119,7 @@ mod tests {
             name: name.into(),
             description: description.map(Into::into),
             jira_key: None,
+            ticket: None,
             favorite_rank: None,
             color: None,
             archived: false,

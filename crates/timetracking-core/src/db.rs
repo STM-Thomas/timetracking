@@ -53,6 +53,39 @@ const MIGRATIONS: &[&str] = &[
         at TEXT NOT NULL
     );
     "#,
+    // Version 2 : envoi des temps vers JIRA (lot 7).
+    r#"
+    -- Ticket JIRA associé à la main : à toute l'activité, ou à un seul
+    -- créneau (prioritaire). Sinon, la référence détectée dans le nom.
+    ALTER TABLE activity ADD COLUMN ticket TEXT;
+    ALTER TABLE time_entry ADD COLUMN ticket TEXT;
+
+    -- Worklogs envoyés à JIRA, avec une copie de ce qui a été envoyé pour
+    -- savoir si le créneau a changé depuis.
+    CREATE TABLE jira_worklog (
+        id         INTEGER PRIMARY KEY,
+        -- Créneau envoyé ; NULL s'il a été supprimé depuis : la ligne reste,
+        -- pour proposer de supprimer aussi le worklog.
+        entry_id   INTEGER,
+        -- Créneau d'origine, pour le retrouver si sa suppression est annulée.
+        entry_ref  INTEGER NOT NULL,
+        issue_key  TEXT    NOT NULL,
+        worklog_id TEXT    NOT NULL,
+        started_at TEXT    NOT NULL,
+        seconds    INTEGER NOT NULL,
+        comment    TEXT,
+        sent_at    TEXT    NOT NULL
+    );
+    CREATE UNIQUE INDEX ux_jira_worklog_entry ON jira_worklog(entry_id)
+        WHERE entry_id IS NOT NULL;
+    CREATE INDEX ix_jira_worklog_started ON jira_worklog(started_at);
+
+    -- Quelle que soit la façon dont un créneau disparaît (suppression,
+    -- ajustement d'un voisin, annulation), son worklog devient orphelin.
+    CREATE TRIGGER tr_time_entry_deleted AFTER DELETE ON time_entry BEGIN
+        UPDATE jira_worklog SET entry_id = NULL WHERE entry_id = OLD.id;
+    END;
+    "#,
 ];
 
 /// Version du schéma créé par cette version de l'application.
@@ -97,6 +130,29 @@ mod tests {
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
         assert_eq!(version as usize, MIGRATIONS.len());
+    }
+
+    #[test]
+    fn migre_une_base_de_la_version_1() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(MIGRATIONS[0]).unwrap();
+        conn.pragma_update(None, "user_version", 1).unwrap();
+        conn.execute_batch(
+            "INSERT INTO activity (id, name, name_key, created_at) \
+             VALUES (1, 'A', 'a', '2026-12-17T08:00:00.000Z'); \
+             INSERT INTO time_entry (id, activity_id, started_at, ended_at) \
+             VALUES (1, 1, '2026-12-17T08:00:00.000Z', '2026-12-17T09:00:00.000Z');",
+        )
+        .unwrap();
+        configure(&mut conn).unwrap();
+        let tickets: (Option<String>, Option<String>) = conn
+            .query_row(
+                "SELECT a.ticket, e.ticket FROM time_entry e JOIN activity a ON a.id = e.activity_id",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(tickets, (None, None));
     }
 
     #[test]
