@@ -105,6 +105,12 @@ pub enum Error {
 
     #[error("ce créneau n'est plus en cours")]
     NotRunning,
+
+    #[error("« {0} » n'est pas une adresse e-mail valide")]
+    InvalidEmail(String),
+
+    #[error("worklog JIRA introuvable (n° {0})")]
+    WorklogNotFound(i64),
 }
 
 fn conflicts_label(count: usize) -> String {

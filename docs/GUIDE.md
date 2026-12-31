@@ -10,12 +10,13 @@ TimeTracking suit le temps passé sur vos activités de travail : tickets JIRA o
 4. [Corriger les créneaux](#4-corriger-les-créneaux)
 5. [Tableau et export](#5-tableau-et-export)
 6. [Catalogue des activités](#6-catalogue-des-activités)
-7. [Absences, veille et oublis](#7-absences-veille-et-oublis)
-8. [Notifications et rappels](#8-notifications-et-rappels)
-9. [Sauvegardes](#9-sauvegardes)
-10. [Réglages](#10-réglages)
-11. [Tous les raccourcis](#11-tous-les-raccourcis)
-12. [Données et dépannage](#12-données-et-dépannage)
+7. [Envoi des temps vers JIRA](#7-envoi-des-temps-vers-jira)
+8. [Absences, veille et oublis](#8-absences-veille-et-oublis)
+9. [Notifications et rappels](#9-notifications-et-rappels)
+10. [Sauvegardes](#10-sauvegardes)
+11. [Réglages](#11-réglages)
+12. [Tous les raccourcis](#12-tous-les-raccourcis)
+13. [Données et dépannage](#13-données-et-dépannage)
 
 ---
 
@@ -87,12 +88,62 @@ Les durées ne sont jamais arrondies : elles sont affichées et exportées à la
 L'onglet **Activités** (`C`) liste toutes les activités avec leur temps total, leur nombre de créneaux et leur dernière utilisation. On peut trier par nom, temps ou date, et chercher (`Ctrl+F`).
 
 - ☆ / ★ ajoute une activité aux favoris ou l'en retire. Le panneau « Favoris » fixe leur ordre (boutons ↑ ↓, ou `Alt+↑` `Alt+↓`), qui détermine les raccourcis `Ctrl+Alt+F1` … `F9` et `Alt+1` … `Alt+9` dans le lanceur.
-- « Modifier… » change le nom (la référence JIRA est recalculée), la description et la couleur : automatique, une des huit teintes de la palette ou une couleur libre.
+- « Modifier… » change le nom (la référence JIRA est recalculée), la description, le ticket JIRA sur lequel envoyer ses temps (section 7) et la couleur : automatique, une des huit teintes de la palette ou une couleur libre.
 - « Fusionner… » regroupe des doublons : leurs créneaux sont rattachés à l'activité choisie, puis ils sont supprimés. Cette opération ne peut pas être annulée.
 - « Archiver » retire une activité du lanceur, des favoris et de la recherche, sans toucher à ses créneaux. « Afficher les archivées » permet de les retrouver.
 - « Supprimer » n'est proposé que pour une activité sans aucun créneau (une faute de frappe, par exemple).
 
-## 7. Absences, veille et oublis
+## 7. Envoi des temps vers JIRA
+
+TimeTracking peut envoyer vos temps dans **JIRA Cloud** (`…atlassian.net`), sous forme de **worklogs** : un par créneau terminé, avec son heure de début, sa durée exacte et sa note en commentaire. Rien n'est envoyé sans votre action.
+
+### Configurer le compte (une seule fois)
+
+Dans **Réglages › JIRA** :
+
+1. l'**adresse du site**, par exemple `https://entreprise.atlassian.net` ;
+2. votre **adresse e-mail Atlassian** ;
+3. un **jeton d'API** : le lien « créer un jeton d'API » ouvre la page de votre compte Atlassian où le créer, puis collez-le et cliquez sur « Enregistrer ». Il est rangé dans le Gestionnaire d'identification Windows, jamais dans les données ni dans les sauvegardes de TimeTracking, et n'est plus réaffiché. « Oublier le jeton » le supprime.
+
+« Tester la connexion » vérifie le tout et affiche le nom du compte.
+
+### Sur quel ticket part le temps d'un créneau ?
+
+Dans cet ordre :
+
+1. le ticket **associé à ce créneau** ;
+2. sinon, le ticket **associé à son activité** ;
+3. sinon, la **référence dans le nom** de l'activité (`IVLIS-123 export PDF` → `IVLIS-123`).
+
+Une activité sans ticket (« Support client V2 », « Gestion mail »…) reste **hors JIRA**. Pour envoyer ses temps, associez-lui un ticket :
+
+- pour **toute l'activité** (tous ses créneaux, passés et à venir) : « Modifier… » dans le catalogue, champ « Ticket JIRA pour l'envoi des temps » ;
+- pour **un seul créneau** : champ « Ticket JIRA de ce créneau » de la fenêtre d'édition. `Ctrl+Z` annule ;
+- ou directement depuis l'onglet JIRA, bouton « Associer un ticket… » d'une ligne, qui propose les deux.
+
+### L'onglet JIRA
+
+Il liste, jour par jour, les créneaux de la période choisie (aujourd'hui, cette semaine, la semaine dernière, ce mois ou une période personnalisée) avec leur état :
+
+| État | Signification | À l'envoi |
+| --- | --- | --- |
+| **À envoyer** | jamais envoyé | le worklog est ajouté |
+| **Envoyé** | identique à ce qui est dans JIRA, avec la date d'envoi | rien |
+| **Modifié depuis l'envoi** | horaires, note, activité ou ticket changés après l'envoi | le worklog est mis à jour, déplacé sur le nouveau ticket, ou retiré si le créneau n'a plus de ticket |
+| **Supprimé depuis l'envoi** | créneau supprimé après l'envoi | le worklog est retiré de JIRA |
+| **Sans ticket** | aucun ticket : voir ci-dessus | rien |
+| **Moins d'une minute** | trop court pour JIRA | rien |
+| **En cours** | pas encore terminé | rien |
+
+Les lignes qui changeront quelque chose dans JIRA sont **cochées** ; décochez celles à garder pour plus tard, puis cliquez sur **« Envoyer à JIRA »**. L'avancement s'affiche en bas ; un échec est expliqué sous sa ligne, et les autres créneaux partent quand même. Cliquer sur le nom d'une activité ouvre la fenêtre d'édition du créneau.
+
+Bon à savoir :
+
+- les observateurs du ticket ne reçoivent pas de courriel pour chaque worklog, et l'estimation restante du ticket est ajustée comme dans JIRA ;
+- un worklog supprimé à la main dans JIRA est recréé au prochain envoi d'un créneau modifié ;
+- après une restauration de sauvegarde, TimeTracking se souvient de ce qui avait été envoyé à la date de la sauvegarde.
+
+## 8. Absences, veille et oublis
 
 ### Absence devant le PC
 
@@ -113,7 +164,7 @@ La détection se désactive, ou sa durée se règle (1 à 240 minutes), dans Ré
 
 Si une activité est restée en cours alors que TimeTracking ne tournait plus, il propose au retour de l'arrêter à l'heure du dernier signe de vie (relevé chaque minute), à une autre heure, ou de la garder en cours.
 
-## 8. Notifications et rappels
+## 9. Notifications et rappels
 
 Deux notifications Windows facultatives, dans Réglages › Notifications :
 
@@ -122,7 +173,7 @@ Deux notifications Windows facultatives, dans Réglages › Notifications :
 
 Si aucune notification n'apparaît, vérifiez dans Windows (Paramètres › Système › Notifications) que celles de TimeTracking sont autorisées et que le mode « Ne pas déranger » est désactivé.
 
-## 9. Sauvegardes
+## 10. Sauvegardes
 
 - Une **copie quotidienne** des données est faite automatiquement dans le dossier des sauvegardes (`%APPDATA%\app.timetracking.desktop\backups`). Les 14 dernières sont conservées (réglable de 1 à 365).
 - **Sauvegarder maintenant…** enregistre une copie où vous voulez, par exemple sur un disque réseau ou OneDrive.
@@ -131,19 +182,19 @@ Si aucune notification n'apparaît, vérifiez dans Windows (Paramètres › Syst
 
 Pour changer de PC : sur l'ancien, « Sauvegarder maintenant… » ; sur le nouveau, après installation, « Restaurer depuis un fichier… ».
 
-## 10. Réglages
+## 11. Réglages
 
 - **Apparence** : thème comme Windows, clair ou sombre.
-- **Absences** et **Notifications** : voir les sections 7 et 8.
+- **Absences** et **Notifications** : voir les sections 8 et 9.
 - **Démarrage** : lancer TimeTracking avec Windows, réduit dans la zone de notification.
 - **Raccourcis clavier globaux** : « Modifier », puis tapez la nouvelle combinaison (`Échap` annule). Elle doit comporter Ctrl, Alt ou Win, sauf pour les touches F1 à F24. Les raccourcis existants sont suspendus pendant la saisie. Une combinaison déjà attribuée à une autre action est refusée. Si Windows la refuse parce qu'une autre application l'utilise, l'ancienne est conservée et un message invite à en choisir une autre. « Par défaut » rétablit la combinaison d'origine, « Désactiver » supprime le raccourci.
   > Sur un clavier AZERTY, `Ctrl+Alt` équivaut à `AltGr` : `Ctrl+Alt+chiffre` empêcherait de taper `~ # { [ | \ ^ @ ]`. Ces combinaisons sont acceptées, avec un avertissement.
 - **Touches de la fenêtre principale** (`J`, `S`, `A`, `←` `→`, `T`, `C`, `N`, `Suppr`, `Ctrl+Z`, `Ctrl+F`) : même principe. `Entrée`, `Échap`, `Tab` et `↑` `↓` gardent leur rôle dans les listes et les dialogues. Ces touches ne s'appliquent pas pendant la saisie dans un champ.
-- **JIRA** : avec l'adresse du serveur (par exemple `https://jira.entreprise.fr`), les références comme `IVLIS-123` deviennent des liens qui ouvrent le ticket dans le navigateur (bandeau, tableau, catalogue, répartition du calendrier).
-- **Sauvegardes** : voir la section 9.
+- **JIRA** : avec l'adresse du site (par exemple `https://entreprise.atlassian.net`), les références comme `IVLIS-123` deviennent des liens qui ouvrent le ticket dans le navigateur (bandeau, tableau, catalogue, répartition du calendrier). L'adresse e-mail et le jeton d'API servent à l'envoi des temps (voir la section 7).
+- **Sauvegardes** : voir la section 10.
 - **À propos** : version, dossiers des données et des journaux (bouton « Ouvrir »).
 
-## 11. Tous les raccourcis
+## 12. Tous les raccourcis
 
 Valeurs par défaut, modifiables dans Réglages.
 
@@ -176,7 +227,7 @@ Valeurs par défaut, modifiables dans Réglages.
 | `Ctrl+D`              | Ajouter aux favoris ou en retirer                   |
 | `Échap`               | Fermer                                              |
 
-## 12. Données et dépannage
+## 13. Données et dépannage
 
 | Élément              | Emplacement                                             |
 | -------------------- | ------------------------------------------------------- |
@@ -184,7 +235,9 @@ Valeurs par défaut, modifiables dans Réglages.
 | Sauvegardes          | `%APPDATA%\app.timetracking.desktop\backups`            |
 | Journaux             | `%LOCALAPPDATA%\app.timetracking.desktop\logs`          |
 
-Les données restent sur ce PC : TimeTracking n'envoie rien sur Internet. Les liens JIRA s'ouvrent simplement dans votre navigateur.
+Les données restent sur ce PC. TimeTracking ne se connecte à Internet que lorsque vous le demandez, pour envoyer vos temps à JIRA (section 7) ou tester la connexion. Les liens JIRA s'ouvrent simplement dans votre navigateur.
+
+**L'envoi vers JIRA échoue.** Le message s'affiche sous la ligne concernée. « JIRA refuse l'adresse e-mail ou le jeton » : vérifiez l'adresse e-mail Atlassian et créez un nouveau jeton (les jetons expirent). « Ticket introuvable » : le ticket n'existe pas ou vous n'y avez pas accès. « Vous n'avez pas le droit de saisir du temps » : la saisie du temps n'est pas permise sur ce projet. Après correction, il suffit de renvoyer : rien n'est envoyé deux fois.
 
 **Un raccourci global ne fonctionne pas.** Réglages › Raccourcis clavier globaux indique pour chacun « actif » ou l'erreur rencontrée. Une autre application utilise sans doute la combinaison : choisissez-en une autre.
 

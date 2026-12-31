@@ -17,7 +17,10 @@ export interface Activity {
   id: number;
   name: string;
   description: string | null;
+  /** Référence détectée dans le nom (ex. `IVLIS-123`). */
   jiraKey: string | null;
+  /** Ticket associé à la main, prioritaire pour l'envoi des temps. */
+  ticket: string | null;
   /** Position dans les favoris (1 = premier), `null` si non favori. */
   favoriteRank: number | null;
   color: string | null;
@@ -33,6 +36,8 @@ export interface TimeEntry {
   /** `null` tant que le créneau est en cours. */
   endedAt: IsoDate | null;
   note: string | null;
+  /** Ticket associé à ce seul créneau, prioritaire sur celui de l'activité. */
+  ticket: string | null;
 }
 
 export interface EntryWithActivity {
@@ -53,6 +58,7 @@ export interface EntryDraft {
   /** `null` uniquement pour le créneau en cours, qui le reste. */
   endedAt: IsoDate | null;
   note: string | null;
+  ticket: string | null;
 }
 
 /**
@@ -95,6 +101,8 @@ export interface ActivityPatch {
   description: string | null;
   /** `series-1` à `series-8`, `#rrggbb`, ou `null` (automatique). */
   color: string | null;
+  /** Ticket JIRA associé à toute l'activité, ou `null`. */
+  ticket: string | null;
 }
 
 /** Raccourcis internes personnalisés : action → touche (`null` : désactivé). */
@@ -158,6 +166,59 @@ export interface Backups {
 
 export type Folder = "data" | "backups" | "logs";
 
+/** Compte JIRA Cloud configuré (le jeton n'est jamais renvoyé). */
+export interface JiraAccount {
+  baseUrl: string | null;
+  email: string | null;
+  hasToken: boolean;
+}
+
+/** Ce qui est (ou serait) envoyé à JIRA pour un créneau. */
+export interface WorklogContent {
+  issueKey: string;
+  startedAt: IsoDate;
+  seconds: number;
+  comment: string | null;
+}
+
+export interface SentWorklog {
+  id: number;
+  /** `null` si le créneau a été supprimé depuis l'envoi. */
+  entryId: number | null;
+  worklogId: string;
+  content: WorklogContent;
+  sentAt: IsoDate;
+}
+
+export type WorklogStatus =
+  "toSend" | "sent" | "modified" | "deleted" | "noTicket" | "tooShort" | "running";
+
+/** Un créneau de la période (ou le worklog d'un créneau supprimé). */
+export interface WorklogRow {
+  entry: EntryWithActivity | null;
+  /** Ce qui serait envoyé maintenant ; `null` s'il n'y a rien à envoyer. */
+  content: WorklogContent | null;
+  sent: SentWorklog | null;
+  status: WorklogStatus;
+}
+
+export interface SendFailure {
+  entryId: number | null;
+  sentId: number | null;
+  message: string;
+}
+
+export interface SendReport {
+  /** Créneaux mis à jour dans JIRA. */
+  done: number;
+  failures: SendFailure[];
+}
+
+export interface SendProgress {
+  done: number;
+  total: number;
+}
+
 // ------------------------------------------------------------- commandes
 
 export const getAppInfo = () => invoke<AppInfo>("app_info");
@@ -191,6 +252,35 @@ export const deleteEntry = (entryId: number) =>
 
 export const splitEntry = (entryId: number, at: IsoDate) =>
   invoke<EntryWithActivity>("split_entry", { entryId, at });
+
+/** Ticket JIRA de ce seul créneau (`null` : celui de l'activité). Annulable. */
+export const setEntryTicket = (entryId: number, ticket: string | null) =>
+  invoke<EntryWithActivity>("set_entry_ticket", { entryId, ticket });
+
+/** Ticket JIRA de toute l'activité (`null` : la référence de son nom). */
+export const setActivityTicket = (activityId: number, ticket: string | null) =>
+  invoke<Activity>("set_activity_ticket", { activityId, ticket });
+
+export const getJiraAccount = () => invoke<JiraAccount>("get_jira_account");
+
+/** Adresse e-mail et, s'il est donné, jeton d'API (rangé dans le coffre Windows). */
+export const setJiraAccount = (email: string, token: string | null) =>
+  invoke<JiraAccount>("set_jira_account", { email, token });
+
+export const clearJiraToken = () => invoke<JiraAccount>("clear_jira_token");
+
+/** Vérifie la connexion ; renvoie le nom du compte. */
+export const testJira = () => invoke<string>("test_jira");
+
+/** Ouvre la page Atlassian de création des jetons d'API. */
+export const openApiTokenPage = () => invoke<void>("open_api_token_page");
+
+export const worklogRows = (from: IsoDate, to: IsoDate) =>
+  invoke<WorklogRow[]>("worklog_rows", { from, to });
+
+/** Envoie les créneaux choisis et supprime les worklogs des créneaux supprimés choisis. */
+export const sendWorklogs = (entryIds: number[], sentIds: number[]) =>
+  invoke<SendReport>("send_worklogs", { entryIds, sentIds });
 
 /**
  * Exporte un tableau : l'utilisateur choisit le fichier. Renvoie son chemin,
@@ -298,6 +388,10 @@ export const onTrackingChanged = (cb: () => void) => listen("tracking-changed", 
 
 /** Le lanceur vient d'être affiché. */
 export const onLauncherOpened = (cb: () => void) => listen("launcher-opened", () => cb());
+
+/** Avancement de l'envoi vers JIRA. */
+export const onJiraProgress = (cb: (progress: SendProgress) => void) =>
+  listen<SendProgress>("jira-progress", (e) => cb(e.payload));
 
 /** Les préférences (adresse JIRA, touches) ont changé. */
 export const onPreferencesChanged = (cb: () => void) => listen("preferences-changed", () => cb());

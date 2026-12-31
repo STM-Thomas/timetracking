@@ -18,6 +18,7 @@ import {
 } from "../api";
 import { BackupSettings } from "./BackupSettings";
 import { OptionsSettings } from "./OptionsSettings";
+import { JiraAccountSettings } from "../jira/JiraAccountSettings";
 import { useOptions } from "../preferences/useOptions";
 import {
   acceleratorOf,
@@ -313,7 +314,7 @@ function AppShortcuts() {
   );
 }
 
-/** Adresse du serveur JIRA, pour ouvrir les tickets. */
+/** Adresse du site JIRA (liens vers les tickets) et compte pour l'envoi des temps. */
 function JiraSettings() {
   const [saved, setSaved] = useState<string | null>(null);
   const [value, setValue] = useState("");
@@ -352,10 +353,10 @@ function JiraSettings() {
         }}
       >
         <label className="field grow">
-          <span className="field-label">Adresse du serveur JIRA</span>
+          <span className="field-label">Adresse du site JIRA</span>
           <input
             type="url"
-            placeholder="https://jira.entreprise.fr"
+            placeholder="https://entreprise.atlassian.net"
             value={value}
             onChange={(e) => {
               setValue(e.target.value);
@@ -383,6 +384,7 @@ function JiraSettings() {
         )}
         {done && <span className="ok"> ✓ Enregistré</span>}
       </p>
+      <JiraAccountSettings />
     </>
   );
 }

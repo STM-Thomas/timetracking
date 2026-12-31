@@ -15,7 +15,7 @@ import { fold } from "../names";
 
 // ---------------------------------------------------------------- périodes
 
-export type RangePreset = "thisWeek" | "lastWeek" | "thisMonth" | "lastMonth" | "custom";
+export type RangePreset = "today" | "thisWeek" | "lastWeek" | "thisMonth" | "lastMonth" | "custom";
 
 export const PRESETS: { id: RangePreset; label: string }[] = [
   { id: "thisWeek", label: "Cette semaine" },
@@ -36,6 +36,10 @@ export function presetPeriod(preset: Exclude<RangePreset, "custom">, today: Date
   const monday = startOfWeek(today);
   const first = new Date(today.getFullYear(), today.getMonth(), 1);
   switch (preset) {
+    case "today": {
+      const day = startOfDay(today);
+      return { start: day, end: addDays(day, 1) };
+    }
     case "thisWeek":
       return { start: monday, end: addDays(monday, 7) };
     case "lastWeek":

@@ -5,6 +5,7 @@ mod backups;
 mod commands;
 mod export;
 mod heartbeat;
+mod jira;
 mod notify;
 mod presence;
 mod shortcuts;
@@ -128,6 +129,15 @@ pub fn run() {
             commands::update_entry,
             commands::delete_entry,
             commands::split_entry,
+            commands::set_entry_ticket,
+            commands::set_activity_ticket,
+            jira::get_jira_account,
+            jira::set_jira_account,
+            jira::clear_jira_token,
+            jira::test_jira,
+            jira::open_api_token_page,
+            jira::worklog_rows,
+            jira::send_worklogs,
             commands::undo_edit,
             commands::ensure_activity,
             export::export_table,

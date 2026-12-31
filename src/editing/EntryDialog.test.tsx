@@ -66,6 +66,7 @@ describe("EntryDialog", () => {
         startedAt: local(17, 14).toISOString(),
         endedAt: local(17, 15, 30).toISOString(),
         note: "revue",
+        ticket: null,
       },
       false,
     );
@@ -115,6 +116,7 @@ describe("EntryDialog", () => {
         startedAt: existing.entry.startedAt,
         endedAt: local(17, 10, 45).toISOString(),
         note: null,
+        ticket: null,
       },
       false,
     );
@@ -216,5 +218,32 @@ describe("EntryDialog", () => {
       fireEvent.keyDown(field("Début"), { key: "Escape" });
     });
     expect(onClose).toHaveBeenCalled();
+  });
+  it("associe un ticket JIRA à ce seul créneau", async () => {
+    const { onEdited, user } = renderDialog({ kind: "edit", item: existing });
+    const ticket = field("Ticket JIRA de ce créneau");
+    expect(ticket).toHaveAttribute("placeholder", "aucun");
+    expect(screen.getByText(/ce créneau reste hors JIRA/)).toBeInTheDocument();
+    await user.type(ticket, "pas un ticket");
+    await user.click(button("Enregistrer"));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "« pas un ticket » n'est pas une référence JIRA",
+    );
+    expect(api.updateEntry).not.toHaveBeenCalled();
+    await user.clear(ticket);
+    await user.type(ticket, " ivlis-456 ");
+    await user.click(button("Enregistrer"));
+    expect(api.updateEntry).toHaveBeenCalledWith(
+      existing.entry.id,
+      expect.objectContaining({ ticket: "IVLIS-456" }),
+      false,
+    );
+    expect(onEdited).toHaveBeenCalledWith("Créneau modifié");
+  });
+
+  it("propose le ticket de l'activité", () => {
+    renderDialog({ kind: "edit", item: closed(ivlis) });
+    expect(field("Ticket JIRA de ce créneau")).toHaveAttribute("placeholder", "IVLIS-123");
+    expect(screen.getByText(/envoyé sur IVLIS-123, le ticket de l'activité/)).toBeInTheDocument();
   });
 });

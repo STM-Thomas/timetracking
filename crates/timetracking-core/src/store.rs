@@ -13,15 +13,18 @@ use crate::{db, jira, search, time};
 
 mod catalog;
 mod edit;
+mod worklog;
 
 pub use catalog::{ActivityPatch, CatalogItem};
 pub use edit::{Edited, EntryDraft, Undo};
+pub use worklog::{SentWorklog, WorklogAction, WorklogContent, WorklogRow, WorklogStatus};
 
 const ACTIVITY_COLUMNS: &str = "a.id, a.name, a.description, a.jira_key, a.favorite_rank, \
-     a.color, a.archived, a.created_at, a.last_used_at";
+     a.color, a.archived, a.created_at, a.last_used_at, a.ticket";
 
 const SHORTCUTS_SETTING: &str = "shortcuts";
 const JIRA_URL_SETTING: &str = "jira_base_url";
+const JIRA_EMAIL_SETTING: &str = "jira_email";
 const APP_KEYS_SETTING: &str = "app_keys";
 const OPTIONS_SETTING: &str = "options";
 
@@ -41,6 +44,7 @@ fn activity_from_row(row: &Row<'_>, offset: usize) -> rusqlite::Result<Activity>
         archived: row.get(offset + 6)?,
         created_at: time::get(row, offset + 7)?,
         last_used_at: time::get_opt(row, offset + 8)?,
+        ticket: row.get(offset + 9)?,
     })
 }
 
@@ -52,14 +56,16 @@ fn entry_with_activity_from_row(row: &Row<'_>) -> rusqlite::Result<EntryWithActi
             started_at: time::get(row, 2)?,
             ended_at: time::get_opt(row, 3)?,
             note: row.get(4)?,
+            ticket: row.get(5)?,
         },
-        activity: activity_from_row(row, 5)?,
+        activity: activity_from_row(row, 6)?,
     })
 }
 
 fn entry_select(filter: &str) -> String {
     format!(
-        "SELECT e.id, e.activity_id, e.started_at, e.ended_at, e.note, {ACTIVITY_COLUMNS} \
+        "SELECT e.id, e.activity_id, e.started_at, e.ended_at, e.note, e.ticket, \
+         {ACTIVITY_COLUMNS} \
          FROM time_entry e JOIN activity a ON a.id = e.activity_id {filter}"
     )
 }
@@ -510,6 +516,30 @@ impl Store {
         Ok(url)
     }
 
+    /// Adresse e-mail du compte Atlassian qui envoie les temps.
+    pub fn jira_email(&self) -> Result<Option<String>> {
+        self.setting(JIRA_EMAIL_SETTING)
+    }
+
+    /// Enregistre l'adresse e-mail du compte JIRA (une saisie vide la
+    /// supprime) et la renvoie nettoyée.
+    pub fn set_jira_email(&self, input: &str) -> Result<Option<String>> {
+        let email = input.trim();
+        if email.is_empty() {
+            self.delete_setting(JIRA_EMAIL_SETTING)?;
+            return Ok(None);
+        }
+        let valid = email
+            .split_once('@')
+            .is_some_and(|(user, domain)| !user.is_empty() && domain.contains('.'))
+            && !email.chars().any(|c| c.is_whitespace() || c.is_control());
+        if !valid {
+            return Err(Error::InvalidEmail(email.into()));
+        }
+        self.set_setting(JIRA_EMAIL_SETTING, email)?;
+        Ok(Some(email.to_string()))
+    }
+
     /// Adresse du ticket `key` sur le serveur JIRA configuré.
     pub fn jira_url(&self, key: &str) -> Result<String> {
         let base = self.jira_base_url()?.ok_or(Error::JiraNotConfigured)?;
@@ -592,6 +622,24 @@ mod tests {
 
     fn running_name(s: &Store) -> Option<String> {
         s.current().unwrap().map(|r| r.activity.name)
+    }
+
+    #[test]
+    fn adresse_e_mail_jira() {
+        let s = store();
+        assert_eq!(
+            s.set_jira_email(" moi@entreprise.fr ").unwrap().as_deref(),
+            Some("moi@entreprise.fr")
+        );
+        assert_eq!(
+            s.jira_email().unwrap().as_deref(),
+            Some("moi@entreprise.fr")
+        );
+        for bad in ["moi", "@entreprise.fr", "moi@local", "moi @x.fr"] {
+            assert!(matches!(s.set_jira_email(bad), Err(Error::InvalidEmail(_))));
+        }
+        assert_eq!(s.set_jira_email("").unwrap(), None);
+        assert_eq!(s.jira_email().unwrap(), None);
     }
 
     #[test]

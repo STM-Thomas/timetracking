@@ -147,6 +147,7 @@ describe("CatalogView", () => {
       name: "IVLIS-9 courrier",
       description: "Boîte partagée",
       color: "series-3",
+      ticket: null,
     });
     expect(await screen.findByText("« IVLIS-9 courrier » modifiée")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -165,6 +166,7 @@ describe("CatalogView", () => {
       name: "Formation",
       description: null,
       color: null,
+      ticket: null,
     });
     expect(api.startActivity).not.toHaveBeenCalled();
   });

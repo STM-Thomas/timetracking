@@ -21,7 +21,7 @@ use serde::Deserialize;
 use super::{Store, clean_optional, entry_select, entry_with_activity_from_row};
 use crate::error::{Error, Result};
 use crate::model::{EntryWithActivity, TimeEntry};
-use crate::time;
+use crate::{jira, time};
 
 /// Une heure de fin un peu dans le futur (magnétisme du calendrier sur
 /// 5 minutes) est ramenée à maintenant ; au-delà, elle est refusée.
@@ -37,6 +37,9 @@ pub struct EntryDraft {
     pub ended_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub note: Option<String>,
+    /// Ticket JIRA associé à ce seul créneau (voir [`jira::clean_ticket`]).
+    #[serde(default)]
+    pub ticket: Option<String>,
 }
 
 /// De quoi annuler une modification : les lignes à remettre telles qu'elles
@@ -68,6 +71,7 @@ struct Checked {
     /// Fin effective : `end`, ou maintenant pour le créneau en cours.
     until: DateTime<Utc>,
     note: Option<String>,
+    ticket: Option<String>,
 }
 
 /// Applique les écritures d'une transaction en notant comment les défaire.
@@ -89,13 +93,14 @@ impl Recorder {
     fn update(&mut self, conn: &Connection, entry: &TimeEntry) -> Result<()> {
         self.remember(conn, entry.id)?;
         conn.execute(
-            "UPDATE time_entry SET activity_id = ?1, started_at = ?2, ended_at = ?3, note = ?4 \
-             WHERE id = ?5",
+            "UPDATE time_entry SET activity_id = ?1, started_at = ?2, ended_at = ?3, note = ?4, \
+             ticket = ?5 WHERE id = ?6",
             params![
                 entry.activity_id,
                 time::to_db(entry.started_at),
                 entry.ended_at.map(time::to_db),
                 entry.note,
+                entry.ticket,
                 entry.id
             ],
         )?;
@@ -108,18 +113,25 @@ impl Recorder {
         Ok(())
     }
 
+    /// Ajoute un créneau ; seuls son activité, sa note et son ticket sont
+    /// repris de `like`.
     fn insert(
         &mut self,
         conn: &Connection,
-        activity_id: i64,
+        like: &TimeEntry,
         start: DateTime<Utc>,
         end: Option<DateTime<Utc>>,
-        note: Option<&str>,
     ) -> Result<i64> {
         conn.execute(
-            "INSERT INTO time_entry (activity_id, started_at, ended_at, note) \
-             VALUES (?1, ?2, ?3, ?4)",
-            params![activity_id, time::to_db(start), end.map(time::to_db), note],
+            "INSERT INTO time_entry (activity_id, started_at, ended_at, note, ticket) \
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                like.activity_id,
+                time::to_db(start),
+                end.map(time::to_db),
+                like.note,
+                like.ticket
+            ],
         )?;
         let id = conn.last_insert_rowid();
         self.undo.remove.push(id);
@@ -129,7 +141,7 @@ impl Recorder {
 
 fn raw_entry(conn: &Connection, id: i64) -> Result<TimeEntry> {
     conn.query_row(
-        "SELECT id, activity_id, started_at, ended_at, note FROM time_entry WHERE id = ?1",
+        "SELECT id, activity_id, started_at, ended_at, note, ticket FROM time_entry WHERE id = ?1",
         [id],
         |r| {
             Ok(TimeEntry {
@@ -138,6 +150,7 @@ fn raw_entry(conn: &Connection, id: i64) -> Result<TimeEntry> {
                 started_at: time::get(r, 2)?,
                 ended_at: time::get_opt(r, 3)?,
                 note: r.get(4)?,
+                ticket: r.get(5)?,
             })
         },
     )
@@ -197,10 +210,10 @@ fn make_room(
         match (before, after) {
             (false, false) => rec.delete(conn, entry.id)?,
             (true, true) => {
-                let (end, note) = (entry.ended_at, entry.note.clone());
+                let end = entry.ended_at;
                 entry.ended_at = Some(start);
                 rec.update(conn, &entry)?;
-                rec.insert(conn, entry.activity_id, until, end, note.as_deref())?;
+                rec.insert(conn, &entry, until, end)?;
             }
             (true, false) => {
                 entry.ended_at = Some(start);
@@ -248,6 +261,7 @@ impl Store {
             end,
             until: end.unwrap_or(now),
             note: clean_optional(draft.note.as_deref()),
+            ticket: jira::clean_ticket(draft.ticket.as_deref())?,
         })
     }
 
@@ -270,7 +284,15 @@ impl Store {
         }
         let mut rec = Recorder::default();
         make_room(&mut rec, &tx, c.start, c.until, None, now)?;
-        let id = rec.insert(&tx, c.activity_id, c.start, c.end, c.note.as_deref())?;
+        let like = TimeEntry {
+            id: 0,
+            activity_id: c.activity_id,
+            started_at: c.start,
+            ended_at: c.end,
+            note: c.note,
+            ticket: c.ticket,
+        };
+        let id = rec.insert(&tx, &like, c.start, c.end)?;
         touch_activity(&tx, c.activity_id, c.start)?;
         let value = entry_with_activity(&tx, id)?;
         tx.commit()?;
@@ -309,6 +331,7 @@ impl Store {
             started_at: c.start,
             ended_at: c.end,
             note: c.note,
+            ticket: c.ticket,
         };
         rec.update(&tx, &entry)?;
         touch_activity(&tx, c.activity_id, c.start)?;
@@ -327,6 +350,25 @@ impl Store {
         let tx = self.conn.transaction()?;
         let mut rec = Recorder::default();
         rec.delete(&tx, id)?;
+        tx.commit()?;
+        Ok(Edited {
+            value,
+            undo: rec.undo,
+        })
+    }
+
+    /// Associe un ticket JIRA à ce seul créneau (`None` : celui de l'activité).
+    pub fn set_entry_ticket(
+        &mut self,
+        id: i64,
+        ticket: Option<&str>,
+    ) -> Result<Edited<EntryWithActivity>> {
+        let ticket = jira::clean_ticket(ticket)?;
+        let existing = self.entry(id)?.entry;
+        let tx = self.conn.transaction()?;
+        let mut rec = Recorder::default();
+        rec.update(&tx, &TimeEntry { ticket, ..existing })?;
+        let value = entry_with_activity(&tx, id)?;
         tx.commit()?;
         Ok(Edited {
             value,
@@ -356,13 +398,7 @@ impl Store {
             ..existing.clone()
         };
         rec.update(&tx, &first)?;
-        let second = rec.insert(
-            &tx,
-            existing.activity_id,
-            at,
-            existing.ended_at,
-            existing.note.as_deref(),
-        )?;
+        let second = rec.insert(&tx, &existing, at, existing.ended_at)?;
         let value = entry_with_activity(&tx, second)?;
         tx.commit()?;
         Ok(Edited {
@@ -413,13 +449,7 @@ impl Store {
                     ..existing.clone()
                 },
             )?;
-            rec.insert(
-                &tx,
-                existing.activity_id,
-                to,
-                None,
-                existing.note.as_deref(),
-            )?
+            rec.insert(&tx, &existing, to, None)?
         };
         let value = entry_with_activity(&tx, resumed)?;
         tx.commit()?;
@@ -440,18 +470,27 @@ impl Store {
         rows.sort_by_key(|e| e.ended_at.is_none());
         for e in rows {
             tx.execute(
-                "INSERT INTO time_entry (id, activity_id, started_at, ended_at, note) \
-                 VALUES (?1, ?2, ?3, ?4, ?5) \
+                "INSERT INTO time_entry (id, activity_id, started_at, ended_at, note, ticket) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
                  ON CONFLICT(id) DO UPDATE SET activity_id = excluded.activity_id, \
                  started_at = excluded.started_at, ended_at = excluded.ended_at, \
-                 note = excluded.note",
+                 note = excluded.note, ticket = excluded.ticket",
                 params![
                     e.id,
                     e.activity_id,
                     time::to_db(e.started_at),
                     e.ended_at.map(time::to_db),
-                    e.note
+                    e.note,
+                    e.ticket
                 ],
+            )?;
+            // Un créneau supprimé puis rétabli retrouve son worklog JIRA.
+            tx.execute(
+                "UPDATE jira_worklog SET entry_id = ?1 WHERE id = \
+                 (SELECT id FROM jira_worklog WHERE entry_ref = ?1 AND entry_id IS NULL \
+                  ORDER BY id DESC LIMIT 1) \
+                 AND NOT EXISTS (SELECT 1 FROM jira_worklog WHERE entry_id = ?1)",
+                [e.id],
             )?;
         }
         tx.commit()?;
@@ -505,6 +544,7 @@ mod tests {
             started_at: at(from.0, from.1),
             ended_at: to.map(|(h, m)| at(h, m)),
             note: None,
+            ticket: None,
         }
     }
 

@@ -116,6 +116,7 @@ mod tests {
                 started_at: started,
                 ended_at: None,
                 note: None,
+                ticket: None,
             },
             activity: Activity {
                 id,
@@ -127,6 +128,7 @@ mod tests {
                 archived: false,
                 created_at: started,
                 last_used_at: None,
+                ticket: None,
             },
         }
     }

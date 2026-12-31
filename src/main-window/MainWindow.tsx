@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarView } from "../calendar/CalendarView";
 import type { ViewMode } from "../calendar/period";
 import { CatalogView } from "../catalog/CatalogView";
+import { JiraView } from "../jira/JiraView";
 import { dialogOpen, isTypingTarget } from "../keyboard";
 import { usePreferences } from "../preferences/context";
 import { formatKey, matches, type AppKeyAction } from "../preferences/keymap";
@@ -16,10 +17,11 @@ const TABS: { id: string; label: string; keys: AppKeyAction[] }[] = [
   { id: "calendar", label: "Calendrier", keys: ["dayView", "weekView"] },
   { id: "table", label: "Tableau", keys: ["tableTab"] },
   { id: "catalog", label: "Activités", keys: ["catalogTab"] },
+  { id: "jira", label: "JIRA", keys: [] },
   { id: "settings", label: "Réglages", keys: [] },
 ];
 
-type Tab = "calendar" | "table" | "catalog" | "settings";
+type Tab = "calendar" | "table" | "catalog" | "jira" | "settings";
 
 /** Fenêtre principale (à placer dans un `PreferencesProvider`). */
 export default function MainWindow() {
@@ -28,6 +30,11 @@ export default function MainWindow() {
   const [mode, setMode] = useState<ViewMode>("week");
   const [anchor, setAnchor] = useState(() => new Date());
   const [range, setRange] = useState<RangeChoice>({ preset: "thisWeek", from: "", to: "" });
+  const [jiraRange, setJiraRange] = useState<RangeChoice>({
+    preset: "thisWeek",
+    from: "",
+    to: "",
+  });
   const { keymap } = usePreferences();
 
   // T : tableau, C : catalogue. J / S depuis un autre onglet : calendrier en
@@ -92,6 +99,13 @@ export default function MainWindow() {
         )}
         {tab === "table" && <TableView range={range} onRangeChange={setRange} />}
         {tab === "catalog" && <CatalogView />}
+        {tab === "jira" && (
+          <JiraView
+            range={jiraRange}
+            onRangeChange={setJiraRange}
+            onOpenSettings={() => setTab("settings")}
+          />
+        )}
         {tab === "settings" && <SettingsView />}
       </main>
       <RecoveryDialog />

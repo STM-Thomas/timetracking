@@ -40,6 +40,9 @@ pub struct ActivityPatch {
     /// `#rrggbb`, ou `None` pour la couleur automatique.
     #[serde(default)]
     pub color: Option<String>,
+    /// Ticket JIRA associé à toute l'activité (voir [`jira::clean_ticket`]).
+    #[serde(default)]
+    pub ticket: Option<String>,
 }
 
 /// Couleur nettoyée, ou erreur si elle n'est pas d'une forme reconnue.
@@ -130,8 +133,8 @@ impl Store {
             .collect()
     }
 
-    /// Renomme une activité et change sa description et sa couleur. La
-    /// référence JIRA est recalculée à partir du nouveau nom.
+    /// Renomme une activité et change sa description, sa couleur et son
+    /// ticket associé. La référence JIRA est recalculée à partir du nouveau nom.
     pub fn update_activity(&self, id: i64, patch: &ActivityPatch) -> Result<Activity> {
         let current = self.activity(id)?;
         let name = clean_name(&patch.name);
@@ -142,17 +145,30 @@ impl Store {
             return Err(Error::DuplicateName(name));
         }
         let color = clean_color(patch.color.as_deref())?;
+        let ticket = jira::clean_ticket(patch.ticket.as_deref())?;
         self.conn.execute(
             "UPDATE activity SET name = ?1, name_key = ?2, jira_key = ?3, description = ?4, \
-             color = ?5 WHERE id = ?6",
+             color = ?5, ticket = ?6 WHERE id = ?7",
             params![
                 name,
                 name_key(&name),
                 jira::find_key(&name),
                 clean_optional(patch.description.as_deref()),
                 color,
+                ticket,
                 id,
             ],
+        )?;
+        self.activity(id)
+    }
+
+    /// Associe un ticket JIRA à toute l'activité (`None` : la référence de
+    /// son nom, s'il y en a une).
+    pub fn set_activity_ticket(&self, id: i64, ticket: Option<&str>) -> Result<Activity> {
+        self.activity(id)?;
+        self.conn.execute(
+            "UPDATE activity SET ticket = ?1 WHERE id = ?2",
+            params![jira::clean_ticket(ticket)?, id],
         )?;
         self.activity(id)
     }
@@ -200,8 +216,8 @@ impl Store {
 
     /// Fusionne des doublons dans `target_id` : leurs créneaux lui sont
     /// rattachés, puis ils sont supprimés. La cible garde son nom ; elle
-    /// reprend la description, la couleur et la place dans les favoris d'un
-    /// doublon si elle n'en a pas.
+    /// reprend la description, la couleur, le ticket associé et la place dans
+    /// les favoris d'un doublon si elle n'en a pas.
     pub fn merge_activities(&mut self, target_id: i64, source_ids: &[i64]) -> Result<Activity> {
         let target = self.activity(target_id)?;
         let mut sources: Vec<Activity> = Vec::new();
@@ -235,6 +251,10 @@ impl Store {
             .color
             .clone()
             .or_else(|| sources.iter().find_map(|s| s.color.clone()));
+        let ticket = target
+            .ticket
+            .clone()
+            .or_else(|| sources.iter().find_map(|s| s.ticket.clone()));
         let favorite_rank = target
             .favorite_rank
             .or_else(|| sources.iter().filter_map(|s| s.favorite_rank).min());
@@ -260,7 +280,7 @@ impl Store {
         }
         tx.execute(
             "UPDATE activity SET description = ?1, color = ?2, favorite_rank = ?3, \
-             last_used_at = ?4, created_at = ?5, archived = ?6 WHERE id = ?7",
+             last_used_at = ?4, created_at = ?5, archived = ?6, ticket = ?8 WHERE id = ?7",
             params![
                 description,
                 color,
@@ -269,6 +289,7 @@ impl Store {
                 time::to_db(created_at),
                 archived,
                 target_id,
+                ticket,
             ],
         )?;
         renumber_favorites(&tx)?;
@@ -315,6 +336,7 @@ mod tests {
             name: name.into(),
             description: description.map(String::from),
             color: color.map(String::from),
+            ticket: None,
         }
     }
 

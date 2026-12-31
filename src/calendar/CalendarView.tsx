@@ -217,6 +217,7 @@ export function CalendarView({ mode, anchor, onModeChange, onAnchorChange }: Pro
       startedAt: start.toISOString(),
       endedAt: end.toISOString(),
       note: entry.note,
+      ticket: entry.ticket,
     };
     applyEdit((adjust) => updateEntry(entry.id, draft, adjust), info.revert);
   };

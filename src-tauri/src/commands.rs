@@ -116,7 +116,7 @@ pub fn entries_between(
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum EditOutcome {
     Applied {
-        entry: EntryWithActivity,
+        entry: Box<EntryWithActivity>,
     },
     /// Refusée car elle chevaucherait ces créneaux ; elle peut être refaite
     /// en demandant d'ajuster les voisins.
@@ -140,7 +140,9 @@ fn edit<T>(
 
 fn outcome(result: timetracking_core::Result<EntryWithActivity>) -> CmdResult<EditOutcome> {
     match result {
-        Ok(entry) => Ok(EditOutcome::Applied { entry }),
+        Ok(entry) => Ok(EditOutcome::Applied {
+            entry: Box::new(entry),
+        }),
         Err(Error::Overlap(conflicts)) => Ok(EditOutcome::Conflict { conflicts }),
         Err(e) => Err(err(e)),
     }
@@ -194,6 +196,36 @@ pub fn split_entry(
         s.split_entry(entry_id, at, Utc::now())
     })
     .map_err(err)
+}
+
+/// Associe un ticket JIRA à ce seul créneau (`None` : celui de l'activité).
+#[tauri::command]
+pub fn set_entry_ticket(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    entry_id: i64,
+    ticket: Option<String>,
+) -> CmdResult<EntryWithActivity> {
+    edit(&app, &state, "Ticket du créneau modifié", |s| {
+        s.set_entry_ticket(entry_id, ticket.as_deref())
+    })
+    .map_err(err)
+}
+
+/// Associe un ticket JIRA à toute une activité (`None` : celui de son nom).
+#[tauri::command]
+pub fn set_activity_ticket(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    activity_id: i64,
+    ticket: Option<String>,
+) -> CmdResult<Activity> {
+    let activity = state
+        .store()
+        .set_activity_ticket(activity_id, ticket.as_deref())
+        .map_err(err)?;
+    tracking::notify_changed(&app);
+    Ok(activity)
 }
 
 /// Annule la dernière modification. Renvoie sa description, ou `None` s'il

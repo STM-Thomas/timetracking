@@ -23,6 +23,7 @@ function entry(act: typeof ivlis, start: Date, end: Date, note: string | null = 
       startedAt: start.toISOString(),
       endedAt: end.toISOString(),
       note,
+      ticket: null,
     },
     activity: act,
   } satisfies EntryWithActivity;

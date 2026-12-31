@@ -27,6 +27,7 @@ function entry(act: ReturnType<typeof activity>, start: Date, end: Date | null):
       startedAt: start.toISOString(),
       endedAt: end?.toISOString() ?? null,
       note: null,
+      ticket: null,
     },
     activity: act,
   };

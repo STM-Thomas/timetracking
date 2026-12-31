@@ -1455,3 +1455,91 @@ ul.merge-list li:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+
+/* -------------------------------------------------------------- envoi JIRA */
+
+.content-jira {
+  display: flex;
+  padding-bottom: 1rem;
+}
+
+table.worklogs th.check,
+table.worklogs td.check {
+  width: 2rem;
+  text-align: center;
+}
+
+table.worklogs .group-row th {
+  font-weight: 600;
+  text-align: left;
+}
+
+.worklog-row.status-sent td,
+.worklog-row.status-noTicket td,
+.worklog-row.status-tooShort td,
+.worklog-row.status-running td {
+  color: var(--fg-muted);
+}
+
+.worklog-row .link-button {
+  color: var(--fg);
+  text-align: left;
+}
+
+.ticket-button {
+  margin-left: 0.5rem;
+  font-size: 0.85em;
+}
+
+.badge.worklog-toSend {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.badge.worklog-sent {
+  color: var(--running);
+  background: var(--running-soft);
+}
+
+.badge.worklog-modified,
+.badge.worklog-deleted {
+  color: var(--fg);
+  background: color-mix(in srgb, var(--series-4) 30%, transparent);
+}
+
+.badge.worklog-noTicket,
+.badge.worklog-tooShort,
+.badge.worklog-running {
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+}
+
+.worklog-failure {
+  display: block;
+  margin-top: 0.2rem;
+  white-space: normal;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.choice-detail {
+  display: block;
+  color: var(--fg-muted);
+  font-size: 0.85em;
+}
+
+.jira-account {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 36rem;
+}

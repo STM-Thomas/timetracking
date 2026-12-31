@@ -61,6 +61,23 @@ export function mockApi() {
   m.deleteEntry.mockImplementation(() => Promise.resolve(closed(activity())));
   m.splitEntry.mockImplementation(() => Promise.resolve(closed(activity())));
   m.undoEdit.mockResolvedValue("Créneau modifié");
+  m.setEntryTicket.mockImplementation((entryId, ticket) => {
+    const item = closed(activity());
+    return Promise.resolve({ ...item, entry: { ...item.entry, id: entryId, ticket } });
+  });
+  m.setActivityTicket.mockImplementation((id, ticket) => Promise.resolve(activity({ id, ticket })));
+  m.getJiraAccount.mockResolvedValue({ baseUrl: null, email: null, hasToken: false });
+  m.setJiraAccount.mockImplementation((email, token) =>
+    Promise.resolve({ baseUrl: null, email: email.trim() || null, hasToken: token !== null }),
+  );
+  m.clearJiraToken.mockResolvedValue({ baseUrl: null, email: null, hasToken: false });
+  m.testJira.mockResolvedValue("Marie Curie");
+  m.openApiTokenPage.mockResolvedValue(undefined);
+  m.worklogRows.mockResolvedValue([]);
+  m.sendWorklogs.mockImplementation((entryIds, sentIds) =>
+    Promise.resolve({ done: entryIds.length + sentIds.length, failures: [] }),
+  );
+  m.onJiraProgress.mockImplementation(() => Promise.resolve(() => undefined));
   m.ensureActivity.mockImplementation((name) => Promise.resolve(activity({ name })));
   m.exportTable.mockImplementation((_format, fileName) =>
     Promise.resolve(`C:\\Users\\moi\\Documents\\${fileName}`),
@@ -128,6 +145,7 @@ export function activity(overrides: Partial<Activity> = {}): Activity {
     name: `Activité ${id}`,
     description: null,
     jiraKey: null,
+    ticket: null,
     favoriteRank: null,
     color: null,
     archived: false,
@@ -143,7 +161,7 @@ export function running(
   note: string | null = null,
 ): EntryWithActivity {
   return {
-    entry: { id: nextId++, activityId: act.id, startedAt, endedAt: null, note },
+    entry: { id: nextId++, activityId: act.id, startedAt, endedAt: null, note, ticket: null },
     activity: act,
   };
 }
@@ -155,7 +173,7 @@ export function closed(
   note: string | null = null,
 ): EntryWithActivity {
   return {
-    entry: { id: nextId++, activityId: act.id, startedAt, endedAt, note },
+    entry: { id: nextId++, activityId: act.id, startedAt, endedAt, note, ticket: null },
     activity: act,
   };
 }

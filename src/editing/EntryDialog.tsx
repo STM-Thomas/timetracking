@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
 import {
   createEntry,
   deleteEntry,
@@ -8,6 +8,7 @@ import {
   type EntryWithActivity,
 } from "../api";
 import { formatDuration } from "../format";
+import { activityTicket, invalidTicket, parseTicket } from "../jira/tickets";
 import { useNow } from "../hooks/useNow";
 import { sameName } from "../names";
 import { ActivityPicker, type ActivityChoice } from "./ActivityPicker";
@@ -56,12 +57,18 @@ export function EntryDialog({ target, onClose, onEdited }: Props) {
   const [fields, setFields] = useState(() => initialFields(target));
   const [running, setRunning] = useState(wasRunning);
   const [note, setNote] = useState(editing?.entry.note ?? "");
+  const [ticket, setTicket] = useState(editing?.entry.ticket ?? "");
+  const ids = useId();
   const [conflicts, setConflicts] = useState<EntryWithActivity[] | null>(null);
   const [splitAt, setSplitAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const now = useNow(30_000);
+  const choiceTicket =
+    choice.activity && sameName(choice.activity.name, choice.text)
+      ? activityTicket(choice.activity)
+      : null;
   const range = fromFields(fields, running, editing?.entry);
   const duration =
     "error" in range
@@ -94,11 +101,13 @@ export function EntryDialog({ target, onClose, onEdited }: Props) {
       if ("error" in range) throw new Error(range.error);
       const name = choice.text.trim();
       if (!name) throw new Error("Le nom de l'activité est obligatoire");
+      const entryTicket = parseTicket(ticket);
+      if (entryTicket === undefined) throw new Error(invalidTicket(ticket));
       const activityId =
         choice.activity && sameName(choice.activity.name, name)
           ? choice.activity.id
           : (await ensureActivity(name)).id;
-      const draft = { activityId, ...range, note: note.trim() || null };
+      const draft = { activityId, ...range, note: note.trim() || null, ticket: entryTicket };
       const outcome = editing
         ? await updateEntry(editing.entry.id, draft, adjust)
         : await createEntry(draft, adjust);
@@ -222,6 +231,25 @@ export function EntryDialog({ target, onClose, onEdited }: Props) {
             <span className="field-label">Note</span>
             <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+
+          <div className="field ticket-field">
+            <label className="field-label" htmlFor={`${ids}-ticket`}>
+              Ticket JIRA de ce créneau
+            </label>
+            <input
+              id={`${ids}-ticket`}
+              aria-describedby={`${ids}-ticket-hint`}
+              value={ticket}
+              spellCheck={false}
+              placeholder={choiceTicket ?? "aucun"}
+              onChange={(e) => setTicket(e.target.value)}
+            />
+            <span className="field-hint" id={`${ids}-ticket-hint`}>
+              {choiceTicket
+                ? `Vide : le temps est envoyé sur ${choiceTicket}, le ticket de l'activité.`
+                : "Facultatif : l'activité n'a pas de ticket, ce créneau reste hors JIRA."}
+            </span>
+          </div>
 
           {error && (
             <p className="error" role="alert">

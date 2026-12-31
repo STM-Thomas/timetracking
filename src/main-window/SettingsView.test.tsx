@@ -160,9 +160,10 @@ describe("SettingsView", () => {
   it("enregistre l'adresse JIRA", async () => {
     const user = userEvent.setup();
     render(<SettingsView />);
-    const input = await screen.findByRole("textbox", { name: "Adresse du serveur JIRA" });
+    const input = await screen.findByRole("textbox", { name: "Adresse du site JIRA" });
     await user.type(input, "https://jira.example.fr/");
-    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    const form = input.closest("form") as HTMLElement;
+    await user.click(within(form).getByRole("button", { name: "Enregistrer" }));
     expect(api.setJiraBaseUrl).toHaveBeenCalledWith("https://jira.example.fr/");
     expect(await screen.findByText("https://jira.example.fr/browse/IVLIS-123")).toBeInTheDocument();
     expect(input).toHaveValue("https://jira.example.fr");
@@ -304,5 +305,34 @@ describe("SettingsView", () => {
     await user.click(logs);
     await user.click(screen.getByRole("button", { name: "Ouvrir le dossier" }));
     expect(api.openFolder.mock.calls).toEqual([["data"], ["logs"], ["backups"]]);
+  });
+  it("enregistre le compte JIRA et teste la connexion", async () => {
+    const user = userEvent.setup();
+    api.getJiraAccount.mockResolvedValue({
+      baseUrl: "https://x.atlassian.net",
+      email: null,
+      hasToken: false,
+    });
+    api.setJiraAccount.mockResolvedValue({
+      baseUrl: "https://x.atlassian.net",
+      email: "moi@x.fr",
+      hasToken: true,
+    });
+    render(<SettingsView />);
+    const form = await screen.findByRole("form", { name: "Compte JIRA" });
+    const test = within(form).getByRole("button", { name: "Tester la connexion" });
+    expect(test).toBeDisabled();
+    await user.type(within(form).getByLabelText("Adresse e-mail Atlassian"), "moi@x.fr");
+    const token = within(form).getByLabelText("Jeton d'API");
+    await user.type(token, "secret");
+    await user.click(within(form).getByRole("button", { name: "Enregistrer" }));
+    expect(api.setJiraAccount).toHaveBeenCalledWith("moi@x.fr", "secret");
+    expect(await within(form).findByText("✓ Enregistré")).toBeInTheDocument();
+    expect(token).toHaveValue("");
+    expect(token).toHaveAttribute("placeholder", "•••••••• (enregistré)");
+    await user.click(test);
+    expect(await within(form).findByText("✓ Connecté en tant que Marie Curie")).toBeInTheDocument();
+    await user.click(within(form).getByRole("button", { name: "Oublier le jeton" }));
+    expect(api.clearJiraToken).toHaveBeenCalled();
   });
 });
